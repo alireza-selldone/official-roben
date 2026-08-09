@@ -1,0 +1,305 @@
+/**
+ * Shared chrome and small helpers: the Roben mark, the sticky header with its
+ * expanding search pill, and the formatting bits both pages need.
+ *
+ * The header is rendered from here rather than duplicated in two HTML files so
+ * the explore page and the stay page cannot drift apart.
+ */
+
+/* ---------------------------------------------------------------------------
+ * Wordmark
+ *
+ * "Roben" reads as a robin, so the mark is a bird reduced to two strokes: a
+ * round body and a wing lifting out of it, drawn in the warm accent. Original
+ * artwork for this project — the Lodera doorway mark is not reused here.
+ * ------------------------------------------------------------------------- */
+export const WORDMARK = `
+<a class="rb-wordmark" href="./index.html" aria-label="Roben — home">
+  <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+    <path d="M16 3.4c6.1 0 10.6 4.3 10.6 9.9 0 5-3 8.4-7.4 9.9l2.6 5.4h-4.3l-2.3-4.9c-.4 0-.8.1-1.2.1-6.1 0-10.6-4.3-10.6-10S9.9 3.4 16 3.4Z" fill="currentColor" opacity=".16"/>
+    <path d="M5.4 22.8c4-.6 6.9-2.6 8.7-6 1.8-3.4 2-7 .6-10.9 5.7 1.1 9.6 5.2 10.6 10.6.9 4.7-1.2 8.9-5 10.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="20.4" cy="12.2" r="1.5" fill="currentColor"/>
+  </svg>
+  <span>roben</span>
+</a>`;
+
+const COUNTRIES = {
+  CH: "Switzerland",
+  DE: "Germany",
+  ES: "Spain",
+  FR: "France",
+  ID: "Indonesia",
+  IT: "Italy",
+  US: "United States",
+  GB: "United Kingdom",
+};
+
+export function countryName(code) {
+  return COUNTRIES[code] || code || "";
+}
+
+export function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character]));
+}
+
+/* ---------------------------------------------------------------------------
+ * Amenities
+ *
+ * Selldone stores amenities as a flat array of lowercase codes with no
+ * taxonomy attached — no labels, no icons, no grouping. So the label is
+ * derived from the code (underscores to spaces, sentence case) with overrides
+ * only where that reads badly, and the icon is chosen by keyword.
+ * ------------------------------------------------------------------------- */
+const AMENITY_LABELS = {
+  wifi: "Fast wifi",
+  tv: "Flat-screen TV",
+  aircon: "Air conditioning",
+  bbq: "Barbecue grill",
+  ac: "Air conditioning",
+  pet_friendly: "Pets welcome",
+  non_smoking: "Non-smoking",
+  family_rooms: "Family friendly",
+  coffee_machine: "Coffee machine",
+  workspace: "Desk and workspace",
+  private_bathroom: "Private bathroom",
+  ensuite: "En-suite bathroom",
+  bathtub: "Bathtub",
+  sea_view: "Sea view",
+  lake_view: "Lake view",
+  city_view: "City view",
+  mountain_view: "Mountain view",
+  safe: "In-room safe",
+};
+
+/**
+ * One glyph per amenity code, covering all 34 codes the eight listings
+ * actually use. Explicit rather than keyword-matched: a keyword rule quietly
+ * collapsed distinct amenities onto one icon (a coffee machine, a dishwasher
+ * and a kitchen all drew cutlery, and "desk and workspace" drew a television),
+ * which reads as a rendering bug rather than a taxonomy.
+ */
+const AMENITY_ICONS = {
+  wifi: "M2 9c5.5-5 14.5-5 20 0M5.5 12.5c3.6-3.2 9.4-3.2 13 0M9 16c1.8-1.5 4.2-1.5 6 0M12 20v.01",
+  /* A pot rather than an oven, so it cannot be mistaken for the dishwasher's
+     box at 21px. */
+  kitchen: "M2 10h18v3a7 7 0 0 1-7 7h-4a7 7 0 0 1-7-7zM20 11h2v4h-2M8 7c0-2 2-2 2-4M13 7c0-2 2-2 2-4",
+  dishwasher: "M4 3h16v18H4zM4 8h16M8 12h8v6H8zM7 5.5h.01M10 5.5h.01",
+  coffee_machine: "M5 3h14v8H5zM9 14h6v5H9zM8 19h8M9 7h6",
+  breakfast: "M4 10h13a4 4 0 0 1 0 8H4zM17 12h1.5a2.5 2.5 0 0 1 0 5H17M4 10V6h9v4",
+  restaurant: "M6 3v8a2 2 0 0 0 4 0V3M8 11v10M16 3c-1.5 1-2 3-2 5s.5 3 2 3v10",
+  bar: "M4 4h16l-8 8v7M8 19h8",
+  bbq: "M5 4h14l-3 8H8zM8 12l-2 8M16 12l2 8M9.5 20h5",
+  parking: "M4 4h16v16H4zM9 17V8h3.5a2.5 2.5 0 0 1 0 5H9",
+  aircon: "M3 5h18v7H3zM6 15v3M10 15v4M14 15v3M18 15v4",
+  heating: "M6 3v18M10 3v18M14 3v18M18 3v18M4 7h16M4 17h16",
+  fireplace: "M4 21V7h16v14M12 18a3 3 0 0 0 3-3c0-2-3-3-2-6-2 1-4 3-4 6a3 3 0 0 0 3 3z",
+  tv: "M2 4h20v13H2zM8 21h8M12 17v4",
+  washer: "M4 3h16v18H4zM12 9a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9M7 6h.01M10 6h.01",
+  workspace: "M5 5h14v8H5zM3 17h18l-2-4H5zM10 20h4",
+  elevator: "M5 2h14v20H5zM10 8l2-2 2 2M10 16l2 2 2-2",
+  safe: "M4 4h16v16H4zM12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8M12 12h2.5M8 20v1M16 20v1",
+  private_bathroom: "M12 3v4M8 21a4 4 0 0 1 8 0M6 11h12a6 6 0 0 0-12 0M9 15v.01M12 17v.01M15 15v.01",
+  bathtub: "M4 12h16v3a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM7 12V6a2 2 0 0 1 4 0M4 19l-1 2M20 19l1 2",
+  hot_tub: "M4 12h16v4a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM8 8c0-2 2-2 2-4M12 8c0-2 2-2 2-4M16 8c0-2 2-2 2-4",
+  pool: "M2 17c1.5-1 3-1 4.5 0s3 1 4.5 0 3-1 4.5 0 3 1 4.5 0M2 21c1.5-1 3-1 4.5 0s3 1 4.5 0 3-1 4.5 0 3 1 4.5 0M7 14V5a2 2 0 0 1 4 0M15 14V5a2 2 0 0 1 4 0M7 9h4M15 9h4",
+  beach_access: "M12 4a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9M12 13v8M12 21h4",
+  gym: "M5 8v8M8 6v12M16 6v12M19 8v8M8 12h8",
+  garden: "M12 21v-6M12 15a5 5 0 0 1 0-10 5 5 0 0 1 0 10M5 21h14",
+  terrace: "M3 10h18L12 3zM6 10v11M18 10v11M6 16h12M3 21h18",
+  balcony: "M4 3h16M4 3v7M20 3v7M3 10h18M7 10v11M12 10v11M17 10v11M3 21h18",
+  sea_view: "M17 5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5M2 14c1.5-1 3-1 4.5 0s3 1 4.5 0 3-1 4.5 0 3 1 4.5 0M2 19c1.5-1 3-1 4.5 0s3 1 4.5 0 3-1 4.5 0 3 1 4.5 0",
+  lake_view: "M17 5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5M3 15l5-5 4 4 3-3 6 6M2 20c1.5-1 3-1 4.5 0s3 1 4.5 0 3-1 4.5 0 3 1 4.5 0",
+  mountain_view: "M2 19l7-11 4 6 3-4 6 9zM16 4a2.2 2.2 0 1 1 0 4.4A2.2 2.2 0 0 1 16 4",
+  city_view: "M3 21V9l5-3v5l5-3v6l5-3v10zM7 13h.01M12 15h.01M17 16h.01",
+  family_rooms: "M8 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4M16.5 5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5M4 20v-3a4 4 0 0 1 8 0v3M13 20v-3.5a3.5 3.5 0 0 1 7 0V20",
+  pet_friendly:
+    "M5 7.5a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2M19 7.5a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2M9 4a1.6 1.6 0 1 1 0 3.2A1.6 1.6 0 0 1 9 4M15 4a1.6 1.6 0 1 1 0 3.2A1.6 1.6 0 0 1 15 4M12 12c-3 0-6 2-6 5.2 0 1.6 1.4 2.8 3 2.2.9-.3 2-.3 3-.3s2.1 0 3 .3c1.6.6 3-.6 3-2.2C18 14 15 12 12 12",
+  non_smoking: "M3 14h13v4H3zM19 14h2v4h-2M16.5 11c1.5-1 1.5-3 0-4M4 4l16 16",
+  front_desk_24h: "M4 18h16M6 18a6 6 0 0 1 12 0M12 6V4M9 21h6",
+};
+
+export function amenityLabel(code) {
+  if (AMENITY_LABELS[code]) return AMENITY_LABELS[code];
+  const words = String(code).replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+export function amenityIcon(code) {
+  /* A code with no glyph gets a neutral tick rather than a wrong picture. */
+  const path = AMENITY_ICONS[code] || "M4 12.5l5 5 11-11";
+  return `<svg class="rb-amenity-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+}
+
+/**
+ * Bed glyph for the "Where you'll sleep" cards, chosen from the bed
+ * description. Selldone stores no photograph-to-room mapping, so these cards
+ * show an illustrated bed rather than an arbitrary listing photo — a kitchen
+ * shot captioned "Bedroom" is worse than no photo at all.
+ */
+export function bedIcon(beds) {
+  const double = /king|queen|double/.test(beds);
+  const sofa = /sofa|daybed/.test(beds);
+  const path = sofa
+    ? "M3 12V8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4M2 12h20v6H2zM5 18v2M19 18v2M6 12V9h12v3"
+    : double
+      ? "M3 18V6M21 18v-6M3 12h18M6 9h5a2 2 0 0 1 0 4H6zM13 9h5a2 2 0 0 1 0 4h-5zM3 18h18M3 21v-3M21 21v-3"
+      : "M4 18V7M20 18v-6M4 12h16M7 9h4a2 2 0 0 1 0 4H7zM4 18h16M4 21v-3M20 21v-3";
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+}
+
+export const STAR_ICON = '<svg class="rb-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 15 9l7 .7-5.3 4.6 1.6 6.9L12 17.6 5.7 21.2l1.6-6.9L2 9.7 9 9z"/></svg>';
+
+/* ---------------------------------------------------------------------------
+ * The selected stay
+ *
+ * Dates and guests live in the URL so a card's link carries them to the stay
+ * page and the booking widget prices the same nights the card quoted. The
+ * default is the coming weekend — a placeholder, since Selldone has no
+ * availability calendar to validate a range against.
+ * ------------------------------------------------------------------------- */
+export function defaultStay() {
+  const checkIn = new Date();
+  checkIn.setHours(12, 0, 0, 0);
+  checkIn.setDate(checkIn.getDate() + ((5 - checkIn.getDay() + 7) % 7 || 7));
+  const checkOut = new Date(checkIn);
+  checkOut.setDate(checkOut.getDate() + 2);
+  return { checkIn, checkOut, guests: 2 };
+}
+
+export const isoDate = (date) => date.toISOString().slice(0, 10);
+
+export function readStay() {
+  const params = new URLSearchParams(location.search);
+  const fallback = defaultStay();
+  const checkIn = params.get("in") ? new Date(`${params.get("in")}T12:00:00`) : fallback.checkIn;
+  const checkOut = params.get("out") ? new Date(`${params.get("out")}T12:00:00`) : fallback.checkOut;
+  const guests = Number(params.get("guests")) || fallback.guests;
+  const valid = !Number.isNaN(checkIn) && !Number.isNaN(checkOut) && checkOut > checkIn;
+  return valid ? { checkIn, checkOut, guests } : { ...fallback, guests };
+}
+
+export const nightsBetween = (from, to) => Math.max(1, Math.round((to - from) / 86400000));
+
+export function formatRange(from, to) {
+  const month = (date) => date.toLocaleDateString("en-GB", { month: "short" });
+  return month(from) === month(to)
+    ? `${month(from)} ${from.getDate()} – ${to.getDate()}`
+    : `${month(from)} ${from.getDate()} – ${month(to)} ${to.getDate()}`;
+}
+
+/* ---------------------------------------------------------------------------
+ * Header + search pill
+ * ------------------------------------------------------------------------- */
+
+const SEARCH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4.5 4.5"/></svg>';
+
+export function renderHeader(target, { compact = false } = {}) {
+  const stay = readStay();
+  target.innerHTML = `
+    <div class="rb-header-inner${compact ? " is-compact" : ""}">
+      ${WORDMARK}
+      <!-- The segments are divs with role="button", NOT <button> elements. A
+           <button> may not contain another <button> or an <input>: the parser
+           closes the outer one on sight, which hoisted the guest stepper and
+           the date fields out of their segment and left them stranded in the
+           collapsed pill at every screen width. -->
+      <form class="rb-search" data-search autocomplete="off">
+        <div class="rb-search-seg" role="button" tabindex="0" data-seg="where">
+          <span class="rb-seg-label">Where</span>
+          <span class="rb-seg-value" data-seg-value="where">Anywhere</span>
+          <input type="text" name="where" placeholder="City or country" aria-label="Where" />
+        </div>
+        <span class="rb-search-rule"></span>
+        <div class="rb-search-seg" role="button" tabindex="0" data-seg="when">
+          <span class="rb-seg-label">When</span>
+          <span class="rb-seg-value" data-seg-value="when">${formatRange(stay.checkIn, stay.checkOut)}</span>
+          <span class="rb-seg-dates">
+            <input type="date" name="checkin" value="${isoDate(stay.checkIn)}" aria-label="Check in" />
+            <input type="date" name="checkout" value="${isoDate(stay.checkOut)}" aria-label="Check out" />
+          </span>
+        </div>
+        <span class="rb-search-rule"></span>
+        <div class="rb-search-seg is-last" role="button" tabindex="0" data-seg="who">
+          <span class="rb-seg-label">Who</span>
+          <span class="rb-seg-value" data-seg-value="who">${stay.guests} guest${stay.guests === 1 ? "" : "s"}</span>
+          <span class="rb-seg-guests">
+            <button type="button" class="rb-step" data-step="-1" aria-label="Fewer guests">−</button>
+            <output data-guest-count>${stay.guests}</output>
+            <button type="button" class="rb-step" data-step="1" aria-label="More guests">+</button>
+          </span>
+        </div>
+        <button type="submit" class="rb-search-go" aria-label="Search stays">${SEARCH_ICON}<span>Search</span></button>
+      </form>
+      <nav class="rb-header-links">
+        <a href="./index.html">Become a host</a>
+        <button type="button" class="rb-avatar" aria-label="Account">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          <span class="rb-avatar-dot"></span>
+        </button>
+      </nav>
+    </div>`;
+
+  wireSearch(target.querySelector("[data-search]"), stay);
+}
+
+function wireSearch(form, stay) {
+  const state = { guests: stay.guests };
+
+  const collapse = () => {
+    form.classList.remove("is-open");
+    form.querySelectorAll(".rb-search-seg").forEach((seg) => seg.classList.remove("is-active"));
+  };
+
+  form.querySelectorAll(".rb-search-seg").forEach((seg) => {
+    seg.addEventListener("click", (event) => {
+      if (event.target.closest(".rb-step, input")) return;
+      form.classList.add("is-open");
+      form.querySelectorAll(".rb-search-seg").forEach((other) => other.classList.toggle("is-active", other === seg));
+      seg.querySelector("input")?.focus();
+    });
+    /* role="button" carries no built-in keyboard activation, so supply it. */
+    seg.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      if (event.target.closest("input")) return;
+      event.preventDefault();
+      seg.click();
+    });
+  });
+
+  form.querySelectorAll(".rb-step").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.guests = Math.min(16, Math.max(1, state.guests + Number(button.dataset.step)));
+      form.querySelector("[data-guest-count]").textContent = state.guests;
+      form.querySelector('[data-seg-value="who"]').textContent = `${state.guests} guest${state.guests === 1 ? "" : "s"}`;
+    });
+  });
+
+  form.addEventListener("input", (event) => {
+    if (event.target.name === "where") {
+      form.querySelector('[data-seg-value="where"]').textContent = event.target.value.trim() || "Anywhere";
+    }
+    if (event.target.name === "checkin" || event.target.name === "checkout") {
+      const from = new Date(`${form.checkin.value}T12:00:00`);
+      const to = new Date(`${form.checkout.value}T12:00:00`);
+      if (!Number.isNaN(from) && !Number.isNaN(to) && to > from) {
+        form.querySelector('[data-seg-value="when"]').textContent = formatRange(from, to);
+      }
+    }
+  });
+
+  document.addEventListener("click", (event) => {
+    if (!form.contains(event.target)) collapse();
+  });
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    collapse();
+    const params = new URLSearchParams(location.search);
+    const where = form.where.value.trim();
+    where ? params.set("q", where) : params.delete("q");
+    params.set("in", form.checkin.value);
+    params.set("out", form.checkout.value);
+    params.set("guests", String(state.guests));
+    location.href = `./index.html?${params}`;
+  });
+}

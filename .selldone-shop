@@ -1,0 +1,19 @@
+# Expected Selldone shop for this repository.
+#
+# The Selldone MCP connector's shop selection is GLOBAL, not per-conversation:
+# switching it in one project's chat switches it in every other chat too. No
+# MCP tool accepts shop_id as a parameter — every one resolves it from the
+# connection. So a call made with the wrong shop selected succeeds silently
+# against the wrong shop's live data.
+#
+# This repository (Roben) is READ-ONLY against Selldone. It reads shop 15405
+# through the public Storefront XAPI and must never write to it: the Lodera
+# project (D:\Booking-Shop-Claude) depends on that same data.
+#
+# Before any MCP call at all, read the bound shop from the connection and
+# compare it against the id below. On a mismatch: STOP and ask for the
+# connector to be switched. Never work around a mismatch.
+#
+# The id is the only non-comment line.
+
+15405

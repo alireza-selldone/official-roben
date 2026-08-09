@@ -1,0 +1,10 @@
+{
+  "name": "selldone-booking-roben",
+  "private": true,
+  "type": "module",
+  "description": "Roben — a photo-first storefront design over Selldone shop 15405.",
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "start": "node scripts/serve.mjs"
+  }
+}

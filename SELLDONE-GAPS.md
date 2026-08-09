@@ -1,0 +1,150 @@
+# Selldone gaps — what this storefront had to supply itself
+
+Roben reads shop `15405` ("booking") through the public Storefront XAPI,
+**read-only**. Nothing in this repository writes to the shop, and none of the
+content described below is persisted anywhere: it is generated in the browser,
+on every page load, from the listing's real data.
+
+This document exists so nobody later mistakes generated content for platform
+data — and so the list of things Selldone would need to add is written down
+somewhere other than a code comment.
+
+Following the same policy as the Lodera project, **the pages do not label this
+content as sample data.** It is documented here and in
+[`public/generated.js`](public/generated.js), which is the single module that
+produces all of it.
+
+---
+
+## What is real
+
+Everything below comes from the Selldone listing record and is shown exactly as
+stored (prices converted with the shop's own exchange rate table):
+
+| Field | Used for |
+| --- | --- |
+| `title`, `subtitle`, `description` | Page title, lede, "About this space" first paragraph |
+| `media[]` | Mosaic hero, lightbox, card carousels |
+| `price`, `currency`, `price_unit` | Card price, booking widget, breakdown |
+| `city`, `country_code`, `address` | Lede, highlights, map heading |
+| `lat`, `lng` | The map marker — genuine stored coordinates |
+| `public_attributes.room_type` | Category strip, "Entire {type} in…", bed layout basis |
+| `public_attributes.amenities[]` | Amenities list, topic chips, review detail sentences |
+| `public_attributes.star_class` | Star classification highlight |
+| `public_attributes.guest_score` | **Every rating on the site**, halved onto a 5-point scale |
+| `created_at` | Nothing user-facing any more (see hosts, below) |
+
+---
+
+## Gap 1 — There is no review entity
+
+`reviews_count` is `0` on all eight listings, and a listing item has no review
+sub-resource at all: no author, no body, no date, no per-category score, no
+distribution. The only rating the platform stores for a listing is a single
+`guest_score` number in `public_attributes`.
+
+**Generated:** the individual reviews — reviewer names and home cities, dates,
+tenure, stay length, star ratings and all review prose. Also the six category
+scores (Cleanliness, Accuracy, Check-in, Communication, Location, Value), the
+1–5 distribution and the "guests mention" counts.
+
+**Anchored to real data:** the review set's mean is *exactly* the listing's
+stored `guest_score / 2`. The review count is always a multiple of 20, which
+makes `score × count` a whole number, so the headline average, the distribution
+bars and the individual stars are the same number rather than three that nearly
+agree. The topic chips are built from the listing's real amenity codes — a
+property with no kitchen never gets a kitchen chip. All review wording is
+original to this project.
+
+**Selldone would need:** a review record under a listing item (author, rating,
+body, stay dates, locale), per-category ratings, an aggregate endpoint
+returning the distribution, and a topic/keyword rollup.
+
+## Gap 2 — There is no host
+
+`company` is `null` on every listing and there is no host, owner or manager
+entity attached to a listing item.
+
+**Generated:** the host's name, years hosting, response rate, response time and
+bio. The "Meet your host" card's review count and rating come from the
+generated review set above.
+
+**Selldone would need:** a host profile (name, avatar, joined date, bio,
+languages), a link from listing to host, and response-rate/response-time
+metrics derived from real message threads.
+
+## Gap 3 — There is no room or bed inventory
+
+A listing carries one free-text `room_type` string. There are no rooms, no
+beds, no occupancy, and media is not tagged by room.
+
+**Generated:** the "Where you'll sleep" cards — how many sleeping areas a room
+type implies and what beds are in them — and the guest capacity used by the
+house rules and the guest picker.
+
+**Deliberately not done:** the bed cards show an illustrated bed rather than a
+listing photograph. With no room tagging on media there is no way to know which
+of the six images is a bedroom, and a kitchen photo captioned "Bedroom" is
+worse than no photo at all.
+
+**Selldone would need:** a room entity under a listing (name, bed
+configuration, size, max occupancy), and a room reference on each media item.
+
+## Gap 4 — There is no availability model
+
+No calendar, no blocked dates, no minimum stay, no seasonal pricing.
+
+**Consequence, rather than something generated:** the two-month calendar on the
+stay page is display-only. It shows the chosen dates and nothing else — no
+greyed-out days, because there is nothing to grey out. The booking widget
+re-prices when the dates change but cannot tell you whether the range is
+actually bookable.
+
+**Selldone would need:** an availability calendar keyed by listing and date
+range, with minimum-stay and per-date rate overrides.
+
+## Gap 5 — There is no tax or fee engine
+
+**Consequence:** the price breakdown has exactly two lines — nightly rate ×
+nights, and the total. No cleaning fee, no service fee, no "taxes included".
+Every one of those would be a number we made up and presented as money.
+
+**Selldone would need:** a fee and tax model on the listing, resolvable for a
+given stay and guest count.
+
+## Gap 6 — There are no policies
+
+No cancellation terms, house rules or safety declarations on a listing.
+
+**Generated:** the three "Things to know" columns. The pet and smoking lines
+are the exception — those are read from the real `pet_friendly` and
+`non_smoking` amenity codes.
+
+**Selldone would need:** a policy set per listing (cancellation window and
+refund terms, check-in/check-out times, occupancy and house rules, safety
+declarations).
+
+## Gap 7 — Amenities have no taxonomy
+
+Amenities are a flat array of lowercase codes — `wifi`, `coffee_machine`,
+`non_smoking` — with no labels, icons, grouping or ordering.
+
+**Supplied by this project:** the label and glyph for each of the 34 codes the
+eight listings use, in [`public/ui.js`](public/ui.js).
+
+**Selldone would need:** an amenity dictionary with display names, categories
+and icon keys.
+
+## Gap 8 — `media_limit` is capped at 3
+
+The listing collection endpoint rejects `media_limit` above 3 with a 422, so a
+results grid cannot show more than three photos per card without an extra
+request per listing. The single-item endpoint returns the full set (6 here).
+
+---
+
+## Determinism
+
+Everything generated is seeded from the listing id, so a property shows the
+same reviews, the same host and the same bed layout on every load and in every
+screenshot. There is no `Math.random()` in the codebase.
