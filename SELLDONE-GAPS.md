@@ -151,7 +151,49 @@ tells the reader the pin is approximate, which happens to be true twice over.
 **Selldone would need:** either geocoding on address entry, or a map picker in
 the listing editor, so `lat`/`lng` describe the property rather than the town.
 
-## Gap 9 — `media_limit` is capped at 3
+## Gap 9 — Eight listings is not a catalogue
+
+Filters, map clustering and pagination cannot be built or judged against eight
+rows. Eight pins never overlap, eight cards never paginate, and a price filter
+over eight listings tells you nothing about whether it works. The shop holds
+eight and this project may not add to it.
+
+**Generated:** a client-side scaling layer, [`public/scale.js`](public/scale.js),
+which expands the eight real listings into a catalogue of up to 200 for
+development and demonstration. Each copy derives from a real listing but varies
+its title, subtitle, description, city, coordinates, nightly rate, guest score,
+review count and photo order.
+
+**Off by default.** Without `?scale=N` in the URL, and with `SCALE_TO` left at
+0, the storefront renders exactly the eight real listings, unmodified and in
+the same order. The real eight are always returned first and are never mutated.
+
+**Never written to the shop.** The copies exist for the lifetime of the page.
+Selldone is read exactly as before — read-only — and no synthetic listing is
+persisted anywhere, in this repository or in the shop.
+
+**Deterministic.** Every copy is seeded from its own index rather than from the
+requested total, so two loads of the same URL produce an identical catalogue,
+and `?scale=200` agrees with `?scale=100` on its first 100 rows. Screenshots
+stay comparable between passes and a bug at index 57 stays at index 57.
+
+**Anchored to real data:** copies keep their source's room type, amenity codes
+and photography, take their coordinates from the cities the shop actually
+uses, and price within ±30% of a real nightly rate. Review sets still average
+to exactly the listing's guest score.
+
+**Note on Gap 8.** The coordinate jitter scatters copies a few hundred metres
+around each city point, which incidentally hides the centroid problem — copies
+no longer stack on one pin. That is a side effect, not a fix: the eight real
+listings still plot at their city centres, and the underlying data is
+unchanged.
+
+**Selldone would need:** nothing, strictly — this is a demo-scale problem, not
+a platform gap. It is recorded here because it produces listing-shaped objects
+that are not listings, and anyone reading the grid at `?scale=100` deserves to
+know which eight are real.
+
+## Gap 10 — `media_limit` is capped at 3
 
 The listing collection endpoint rejects `media_limit` above 3 with a 422, so a
 results grid cannot show more than three photos per card without an extra

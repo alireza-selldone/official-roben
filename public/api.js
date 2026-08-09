@@ -13,6 +13,8 @@
  * and a retry rather than assuming a fast answer.
  */
 
+import { expandListings, isVariantId, variantById } from "./scale.js";
+
 const SHOP_HANDLE = "booking-RCd9nM3L"; // shop 15405's public storefront handle
 const CATEGORY_ID = 148; // the "Accommodation" listing category
 const XAPI_BASE = "https://xapi.selldone.com";
@@ -173,17 +175,46 @@ function normalize(item, rates) {
   };
 }
 
+/**
+ * The eight real listings, fetched once per page.
+ *
+ * Cached because the scaling layer needs them on the stay page too: opening a
+ * generated listing means rebuilding it from its source, and that should not
+ * cost a second round trip to an API that has been seen to take 26 seconds.
+ */
+let realListingsPromise = null;
+
+function realListings() {
+  if (!realListingsPromise) {
+    realListingsPromise = Promise.all([
+      loadRates(),
+      getJson(`/shops/@${SHOP_HANDLE}/listing/items?category_id=${CATEGORY_ID}&media_limit=${LIST_MEDIA_LIMIT}`),
+    ]).then(([rates, body]) => {
+      const items = body?.items || [];
+      if (!items.length) throw new Error("The shop returned no stays.");
+      return items.map((item) => normalize(item, rates));
+    });
+  }
+  return realListingsPromise;
+}
+
+/**
+ * The catalogue to render. With scaling off — the default — this is exactly
+ * the eight listings the shop holds, untouched. See scale.js.
+ */
 export async function fetchListings() {
-  const [rates, body] = await Promise.all([
-    loadRates(),
-    getJson(`/shops/@${SHOP_HANDLE}/listing/items?category_id=${CATEGORY_ID}&media_limit=${LIST_MEDIA_LIMIT}`),
-  ]);
-  const items = body?.items || [];
-  if (!items.length) throw new Error("The shop returned no stays.");
-  return items.map((item) => normalize(item, rates));
+  return expandListings(await realListings());
 }
 
 export async function fetchListing(id) {
+  /* A generated listing is rebuilt from its source rather than requested: the
+     shop has never heard of it. */
+  if (isVariantId(id)) {
+    const variant = variantById(await realListings(), id);
+    if (!variant) throw new Error("That stay could not be found.");
+    return variant;
+  }
+
   const [rates, body] = await Promise.all([loadRates(), getJson(`/shops/@${SHOP_HANDLE}/listing/items/${encodeURIComponent(id)}`)]);
   if (!body?.item) throw new Error("That stay could not be found.");
   return normalize(body.item, rates);

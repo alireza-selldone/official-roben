@@ -230,7 +230,11 @@ export function buildReviews(listing) {
   if (!target) return { count: 0, average: 0, items: [], counts: {} };
 
   const random = seeded(listing.id * 7919);
-  const count = 40 + 20 * (listing.id % 3); // 40, 60 or 80 — always a multiple of 20
+  /* A synthetic listing brings its own review count (see scale.js) so the
+     catalogue shows a believable spread; the real eight report
+     `reviews_count: 0` and fall back to the id-derived 40/60/80. Both are
+     multiples of 20, which is what keeps the average exact. */
+  const count = listing.reviewsCount > 0 ? listing.reviewsCount : 40 + 20 * (listing.id % 3);
   const counts = starDistribution(target, count);
   const host = buildHost(listing).firstName;
   const type = listing.roomType.toLowerCase();
