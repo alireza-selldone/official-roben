@@ -132,18 +132,23 @@ export function scaledCount() {
 }
 
 /**
- * The distinct places in the real catalogue, each with the coordinates and
- * country the shop actually stores for it. Copies are spread across these
- * rather than piling onto one city, so a destination count reads plausibly.
+ * The real listings grouped by city.
+ *
+ * Copies are generated *per city, from that city's own listings*, rather than
+ * being generated from any listing and then relabelled with a different city.
+ * The difference is visible: a copy keeps its source's photography, so moving
+ * it to another city put the Barcelona villa under "Villa in Rome". Round-robin
+ * across the groups still spreads the catalogue evenly — with eight cities and
+ * 92 copies that is 11 or 12 each, 12 or 13 including the real one.
  */
-function cityTable(listings) {
-  const seen = new Map();
+function cityGroups(listings) {
+  const groups = new Map();
   listings.forEach((listing) => {
-    if (listing.city && !seen.has(listing.city)) {
-      seen.set(listing.city, { city: listing.city, countryCode: listing.countryCode, lat: Number(listing.lat), lng: Number(listing.lng) });
-    }
+    if (!listing.city) return;
+    if (!groups.has(listing.city)) groups.set(listing.city, []);
+    groups.get(listing.city).push(listing);
   });
-  return [...seen.values()];
+  return [...groups.values()];
 }
 
 /**
@@ -154,13 +159,15 @@ function cityTable(listings) {
  * produce the same row in the same place.
  */
 function buildVariant(listings, index, takenTitles) {
-  const source = listings[index % listings.length];
-  const cities = cityTable(listings);
+  const groups = cityGroups(listings);
+  /* Round-robin over cities, then over the listings within the chosen city, so
+     the spread stays even and every copy is a copy of something already in
+     that city. */
+  const group = groups[index % groups.length];
+  const source = group[Math.floor(index / groups.length) % group.length];
   const random = seeded(index * 2654435761 + 17);
 
-  /* Shuffled rather than sequential so the grid does not read as a repeating
-     city cycle, while still landing evenly across the cities. */
-  const place = pick(cities, index * 3 + 1);
+  const place = { city: source.city, countryCode: source.countryCode, lat: Number(source.lat), lng: Number(source.lng) };
   const type = source.roomType;
 
   let title = "";

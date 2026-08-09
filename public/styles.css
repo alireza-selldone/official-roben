@@ -2198,3 +2198,84 @@ svg {
 .rb-modal-sheet .rb-booking-note {
   margin: 18px 0 0;
 }
+
+/* ---------------------------------------------------------------------------
+ * Pagination
+ *
+ * Only rendered when there is more than one page, so the default
+ * eight-listing catalogue shows no affordance at all.
+ * ------------------------------------------------------------------------- */
+
+.rb-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 0 90px;
+}
+
+.rb-pager[hidden] {
+  display: none;
+}
+
+.rb-page-no,
+.rb-page-step {
+  display: grid;
+  place-items: center;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  font-size: 14.5px;
+  transition: background 0.15s ease;
+}
+
+.rb-page-no:hover,
+.rb-page-step:not([disabled]):hover {
+  background: rgba(31, 27, 23, 0.06);
+}
+
+.rb-page-no.is-on {
+  background: var(--ink);
+  color: #fff;
+  font-weight: 500;
+}
+
+.rb-page-step svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.2;
+}
+
+.rb-page-step[disabled] {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.rb-page-gap {
+  padding: 0 2px;
+  color: var(--muted);
+}
+
+.rb-page-count {
+  margin-left: 14px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+@media (max-width: 760px) {
+  .rb-pager {
+    flex-wrap: wrap;
+    padding-bottom: 60px;
+  }
+
+  /* The running total wraps to its own line rather than squeezing the
+     numbers, which are the part you actually tap. */
+  .rb-page-count {
+    flex: 1 0 100%;
+    margin: 6px 0 0;
+    text-align: center;
+  }
+}

@@ -8,10 +8,13 @@
  */
 
 import { fetchListings, load, money, rating } from "./api.js";
+import { scaledCount } from "./scale.js";
 import { countryName, escapeHtml, formatRange, isoDate, readStay, renderHeader, STAR_ICON } from "./ui.js";
 
 const grid = document.getElementById("grid");
 const categoryTrack = document.getElementById("categories");
+const pager = document.getElementById("pager");
+const lede = document.getElementById("lede");
 
 renderHeader(document.getElementById("header"));
 
@@ -19,6 +22,24 @@ const stay = readStay();
 const query = (new URLSearchParams(location.search).get("q") || "").trim().toLowerCase();
 let listings = [];
 let activeType = "all";
+
+/**
+ * Paged, not load-more.
+ *
+ * Both were on the table. Paged wins on the two things that were asked for:
+ * the whole state is one integer in the URL, so back, forward and reload
+ * restore the same set exactly rather than approximately; and the DOM stays a
+ * fixed size instead of growing without bound, which is what made the 390px
+ * page 48,463px tall. It is also the pattern this storefront's genre uses for
+ * results. Load-more would have needed a "how many are shown" counter in the
+ * URL and would still have left one enormous page at the end of it.
+ *
+ * Navigation is client-side: the catalogue is already in memory, so changing
+ * page re-renders from the array instead of refetching an API that has been
+ * seen to take 26 seconds.
+ */
+const PAGE_SIZE = 20;
+let page = 1;
 
 /* Category strip. Each entry is a room type the shop actually uses; the icon
    is chosen by keyword so a new type added in Selldone still gets a glyph. */
@@ -53,6 +74,11 @@ categoryTrack.addEventListener("click", (event) => {
   if (!chip) return;
   activeType = chip.dataset.type;
   categoryTrack.querySelectorAll(".rb-chip").forEach((other) => other.classList.toggle("is-on", other === chip));
+
+  /* A new filter is a new result set, so it starts at its first page rather
+     than stranding the reader on page 4 of a three-page list. */
+  page = 1;
+  history.replaceState({ page }, "", urlForPage(1));
   renderGrid();
 });
 
@@ -90,10 +116,10 @@ function card(listing) {
       </div>
       <div class="rb-card-body">
         <div class="rb-card-title">
-          <h3>${escapeHtml(listing.roomType)} in ${escapeHtml(listing.city)}</h3>
+          <h3>${escapeHtml(listing.title)}</h3>
           ${score ? `<span class="rb-rating">${STAR_ICON}${score.toFixed(2)}</span>` : ""}
         </div>
-        <div class="rb-card-meta">${escapeHtml(listing.subtitle || countryName(listing.countryCode))}</div>
+        <div class="rb-card-meta">${escapeHtml(listing.roomType)} in ${escapeHtml(listing.city)}</div>
         <div class="rb-card-meta">${formatRange(stay.checkIn, stay.checkOut)}</div>
         <div class="rb-card-price"><b>${money(listing.price, listing.currency)}</b> <span>night</span></div>
       </div>
@@ -129,7 +155,10 @@ grid.addEventListener("click", (event) => {
  * ------------------------------------------------------------------------ */
 
 function skeleton() {
-  grid.innerHTML = Array.from({ length: 8 })
+  /* As many placeholders as the first page will actually hold, so the grid
+     does not resize under the reader when the data lands. */
+  const requested = scaledCount();
+  grid.innerHTML = Array.from({ length: Math.min(PAGE_SIZE, requested || 8) })
     .map(
       () => `<div class="sk-card" aria-hidden="true">
         <div class="sk-media"></div>
@@ -155,6 +184,100 @@ function errorState(message) {
   document.querySelector("[data-retry]").addEventListener("click", start);
 }
 
+/* --------------------------------------------------------------------------
+ * Pagination
+ * ------------------------------------------------------------------------ */
+
+const CHEV = (direction) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${direction === "prev" ? "M15 5 8 12l7 7" : "M9 5l7 7-7 7"}"/></svg>`;
+
+/**
+ * Page numbers with the middle elided, so the control stays one line whether
+ * there are three pages or ten: 1 … 4 5 6 … 10.
+ *
+ * Short lists are shown in full. Eliding 5 pages down to "1 2 … 5" hides a
+ * page behind an ellipsis for no gain, and leaves nothing to click for the
+ * one in the middle.
+ */
+const ELIDE_ABOVE = 7;
+
+function pageNumbers(current, total) {
+  if (total <= ELIDE_ABOVE) return Array.from({ length: total }, (_, index) => index + 1);
+
+  const wanted = new Set([1, total, current, current - 1, current + 1]);
+  const shown = [...wanted].filter((number) => number >= 1 && number <= total).sort((a, b) => a - b);
+
+  const out = [];
+  shown.forEach((number, position) => {
+    if (position && number - shown[position - 1] > 1) out.push("gap");
+    out.push(number);
+  });
+  return out;
+}
+
+function renderPager(total) {
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+
+  /* The default eight-listing catalogue fits on one page, and a pager with a
+     single button in it is noise. */
+  if (pages < 2) {
+    pager.innerHTML = "";
+    pager.hidden = true;
+    return;
+  }
+
+  pager.hidden = false;
+  pager.innerHTML = `
+    <button type="button" class="rb-page-step" data-page="${page - 1}" ${page === 1 ? "disabled" : ""} aria-label="Previous page">${CHEV("prev")}</button>
+    ${pageNumbers(page, pages)
+      .map((entry) =>
+        entry === "gap"
+          ? `<span class="rb-page-gap" aria-hidden="true">…</span>`
+          : `<button type="button" class="rb-page-no${entry === page ? " is-on" : ""}" data-page="${entry}"${entry === page ? ' aria-current="page"' : ""}>${entry}</button>`,
+      )
+      .join("")}
+    <button type="button" class="rb-page-step" data-page="${page + 1}" ${page === pages ? "disabled" : ""} aria-label="Next page">${CHEV("next")}</button>
+    <span class="rb-page-count">Page ${page} of ${pages}</span>`;
+}
+
+/** Page lives in the URL, so reload and back/forward restore the same set. */
+function urlForPage(number) {
+  const params = new URLSearchParams(location.search);
+  number > 1 ? params.set("page", String(number)) : params.delete("page");
+  const query = params.toString();
+  return `${location.pathname}${query ? `?${query}` : ""}`;
+}
+
+function readPage() {
+  return Math.max(1, Number(new URLSearchParams(location.search).get("page")) || 1);
+}
+
+pager.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-page]");
+  if (!button || button.disabled) return;
+
+  page = Number(button.dataset.page);
+  history.pushState({ page }, "", urlForPage(page));
+  renderGrid();
+  /* Back to the top of the results, not the top of the document: the header
+     and the category strip stay exactly where they were. */
+  document.querySelector(".rb-explore-head").scrollIntoView({ block: "start" });
+});
+
+window.addEventListener("popstate", () => {
+  page = readPage();
+  renderGrid();
+});
+
+/* --------------------------------------------------------------------------
+ * Render states
+ * ------------------------------------------------------------------------ */
+
+function renderLede(count, cities) {
+  lede.textContent = count
+    ? `${count} ${count === 1 ? "home" : "homes"} across ${cities} ${cities === 1 ? "city" : "cities"}, each one hosted by someone who lives nearby. Prices shown for your dates, taxes included where they apply.`
+    : "Nothing matches that yet — try another destination or a different type.";
+}
+
 function renderGrid() {
   const visible = listings.filter((listing) => {
     const matchesType = activeType === "all" || listing.roomType === activeType;
@@ -162,15 +285,24 @@ function renderGrid() {
     return matchesType && (!query || haystack.includes(query));
   });
 
+  const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+  if (page > pages) page = pages; // a filter can shrink the catalogue under the current page
+  const slice = visible.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  renderLede(visible.length, new Set(visible.map((listing) => listing.city)).size);
+
   grid.removeAttribute("aria-busy");
-  grid.innerHTML = visible.length
-    ? visible.map(card).join("")
+  grid.innerHTML = slice.length
+    ? slice.map(card).join("")
     : `<p class="rb-empty">No stays match that yet. Try another destination or a different type.</p>`;
+
+  renderPager(visible.length);
 }
 
 async function start() {
   document.querySelector("[data-error]")?.remove();
   grid.setAttribute("aria-busy", "true");
+  page = readPage();
   skeleton();
 
   const result = await load(fetchListings, errorState);

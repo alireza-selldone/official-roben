@@ -31,9 +31,12 @@
     <main class="rb-page">
       <div class="rb-explore-head">
         <h1>Places that feel like somewhere</h1>
-        <p>Eight homes, each one hosted by someone who lives nearby. Prices shown for your dates, taxes included where they apply.</p>
+        <!-- Written by explore.js from the catalogue actually rendered: the
+             count changes with the category filter and with ?scale=. -->
+        <p id="lede"></p>
       </div>
       <div class="rb-grid" id="grid" aria-busy="true"></div>
+      <nav class="rb-pager" id="pager" aria-label="Stay results pages"></nav>
     </main>
 
     <footer class="rb-footer">

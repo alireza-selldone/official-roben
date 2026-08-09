@@ -161,8 +161,15 @@ eight and this project may not add to it.
 **Generated:** a client-side scaling layer, [`public/scale.js`](public/scale.js),
 which expands the eight real listings into a catalogue of up to 200 for
 development and demonstration. Each copy derives from a real listing but varies
-its title, subtitle, description, city, coordinates, nightly rate, guest score,
+its title, subtitle, description, coordinates, nightly rate, guest score,
 review count and photo order.
+
+**A copy never changes city.** Copies are generated per city, from the listings
+already in that city, and the spread comes from round-robining across the
+cities rather than from relocating anything. The first version did relocate,
+and because a copy keeps its source's photography that put the Barcelona villa
+under "Villa in Rome". Even distribution and truthful photography are not in
+tension; generating per city gives both.
 
 **Off by default.** Without `?scale=N` in the URL, and with `SCALE_TO` left at
 0, the storefront renders exactly the eight real listings, unmodified and in
@@ -177,10 +184,10 @@ requested total, so two loads of the same URL produce an identical catalogue,
 and `?scale=200` agrees with `?scale=100` on its first 100 rows. Screenshots
 stay comparable between passes and a bug at index 57 stays at index 57.
 
-**Anchored to real data:** copies keep their source's room type, amenity codes
-and photography, take their coordinates from the cities the shop actually
-uses, and price within ±30% of a real nightly rate. Review sets still average
-to exactly the listing's guest score.
+**Anchored to real data:** copies keep their source's city, country, room type,
+amenity codes and photography, jitter around that city's real coordinates, and
+price within ±30% of a real nightly rate. Review sets still average to exactly
+the listing's guest score.
 
 **Note on Gap 8.** The coordinate jitter scatters copies a few hundred metres
 around each city point, which incidentally hides the centroid problem — copies
