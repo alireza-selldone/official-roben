@@ -339,10 +339,10 @@ function render(listing) {
     ${thingsToKnow(listing)}
 
     <div class="rb-mobile-bar">
-      <div>
-        <b>${money(listing.price, listing.currency)}</b> <span>night</span>
+      <button type="button" class="rb-mobile-price" data-open-breakdown aria-haspopup="dialog">
+        <span><b>${money(listing.price, listing.currency)}</b> night</span>
         <small>${formatRange(stay.checkIn, stay.checkOut)}</small>
-      </div>
+      </button>
       <button type="button" class="rb-btn" data-reserve>Reserve</button>
     </div>`;
 
@@ -381,7 +381,42 @@ function openAbout(listing) {
   document.body.style.overflow = "hidden";
 }
 
+/**
+ * Price details as a bottom sheet, for phones.
+ *
+ * Below 900px the booking widget is hidden — a 372px card does not belong in a
+ * 390px viewport — which left the nightly rate on the sticky bar and the line
+ * items and total nowhere at all. The sheet restores them without reflowing
+ * the page.
+ *
+ * The body is cloned from the live widget's `[data-breakdown]` rather than
+ * rebuilt here, so the sheet cannot drift from what the desktop widget shows:
+ * the widget is display:none, not absent, and its date handler keeps that
+ * markup current. One source for the arithmetic, as with the price itself.
+ */
+function openBreakdownSheet(listing) {
+  const breakdownHtml = root.querySelector("[data-breakdown]")?.innerHTML || "";
+  modal.innerHTML = `
+    <div class="rb-modal-panel rb-modal-sheet" role="dialog" aria-modal="true" aria-label="Price details">
+      <button type="button" class="rb-modal-close" data-close aria-label="Close price details">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <div class="rb-modal-scroll">
+        <div class="rb-modal-inner">
+          <h2>Price details</h2>
+          <div class="rb-booking-price"><b>${money(listing.price, listing.currency)}</b><span>for the night</span></div>
+          <div class="rb-breakdown">${breakdownHtml}</div>
+          <p class="rb-booking-note">Nothing is charged — this storefront is a demonstration.</p>
+        </div>
+      </div>
+    </div>`;
+  modal.hidden = false;
+  document.body.style.overflow = "hidden";
+}
+
 function wire(listing) {
+  root.querySelector("[data-open-breakdown]")?.addEventListener("click", () => openBreakdownSheet(listing));
+
   root.querySelector("[data-more]")?.addEventListener("click", (event) => {
     root.querySelectorAll("[data-amenities] li").forEach((item) => item.removeAttribute("hidden"));
     event.currentTarget.remove();
@@ -465,6 +500,46 @@ modal.addEventListener("click", (event) => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeOverlays();
+});
+
+/* ---------------------------------------------------------------------------
+ * Focus management for the shared overlay
+ *
+ * Watching the `hidden` attribute rather than hooking each opener: the price
+ * sheet, "About this space" and the reviews dialog all raise the same element,
+ * and reviews.js raises it from its own module. One observer covers all three
+ * and cannot be forgotten by a fourth.
+ * ------------------------------------------------------------------------- */
+
+let focusBeforeOverlay = null;
+
+new MutationObserver(() => {
+  if (modal.hidden) {
+    focusBeforeOverlay?.focus();
+    focusBeforeOverlay = null;
+    return;
+  }
+  /* The opener still holds focus at this point, so it is what we return to. */
+  focusBeforeOverlay = document.activeElement;
+  modal.querySelector("[data-close]")?.focus();
+}).observe(modal, { attributes: true, attributeFilter: ["hidden"] });
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+modal.addEventListener("keydown", (event) => {
+  if (event.key !== "Tab") return;
+  const stops = [...modal.querySelectorAll(FOCUSABLE)].filter((element) => element.offsetParent !== null);
+  if (!stops.length) return;
+
+  const first = stops[0];
+  const last = stops[stops.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
 });
 
 async function start() {

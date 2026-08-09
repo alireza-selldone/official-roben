@@ -135,7 +135,23 @@ eight listings use, in [`public/ui.js`](public/ui.js).
 **Selldone would need:** an amenity dictionary with display names, categories
 and icon keys.
 
-## Gap 8 — `media_limit` is capped at 3
+## Gap 8 — Coordinates are city centroids, not street positions
+
+`lat` / `lng` are real stored values and the map plots them unaltered, but they
+resolve to the middle of the city rather than to the property. Zurich's cottage
+stores `47.3769, 8.5417` — Zürich Hauptbahnhof — while its `address` reads
+"6 Seefeldstrasse, 8008 Zurich", about 1.5 km away. The same pattern holds
+across the eight listings: every one carries its city's centroid.
+
+**Deliberately not worked around.** The map shows what the shop stores. Nudging
+the pin toward the address, or geocoding the address ourselves, would put a
+number on screen that the platform does not hold — and the section already
+tells the reader the pin is approximate, which happens to be true twice over.
+
+**Selldone would need:** either geocoding on address entry, or a map picker in
+the listing editor, so `lat`/`lng` describe the property rather than the town.
+
+## Gap 9 — `media_limit` is capped at 3
 
 The listing collection endpoint rejects `media_limit` above 3 with a 422, so a
 results grid cannot show more than three photos per card without an extra

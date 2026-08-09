@@ -2127,9 +2127,74 @@ svg {
   stroke: none;
 }
 
-/* The topic row scrolls; without this the last chip looks truncated by
-   accident rather than obviously continuing off-screen. */
-.rb-topics-row {
-  -webkit-mask-image: linear-gradient(90deg, #000 92%, transparent 100%);
-  mask-image: linear-gradient(90deg, #000 92%, transparent 100%);
+/* Horizontal scrollers fade at their right edge, so a cut-off card or column
+   reads as "continues off-screen" rather than as a clipping bug. The gradient
+   itself is defined once, here, and referenced wherever it is needed.
+
+   `.rb-beds` and `.rb-topics-row` scroll at every width. `.rb-stats` is a
+   seven-column grid on a wide screen and only becomes a scroller at 1180px,
+   so it picks the mask up in that media query rather than here — masking it
+   on desktop would fade the right-hand edge of the Value column for no
+   reason. */
+:root {
+  --scroll-fade: linear-gradient(90deg, #000 92%, transparent 100%);
+}
+
+.rb-topics-row,
+.rb-beds {
+  -webkit-mask-image: var(--scroll-fade);
+  mask-image: var(--scroll-fade);
+}
+
+@media (max-width: 1180px) {
+  .rb-stats {
+    -webkit-mask-image: var(--scroll-fade);
+    mask-image: var(--scroll-fade);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Mobile price sheet
+ *
+ * The sticky bar's price is a control, not a label: tapping it raises the
+ * line items and total that the hidden desktop widget holds.
+ * ------------------------------------------------------------------------- */
+
+.rb-mobile-price {
+  display: grid;
+  gap: 1px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.rb-mobile-price b {
+  font-size: 17px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+/* Anchored to the bottom edge and sized to its content. Both declarations have
+   to out-rank the full-screen `.rb-modal-panel` rule that applies below 760px,
+   which the doubled class does on specificity alone, whatever the order. */
+.rb-modal-panel.rb-modal-sheet {
+  align-self: end;
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+  max-height: 80vh;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.rb-modal-sheet .rb-modal-scroll {
+  padding: 60px 0 28px;
+}
+
+.rb-modal-sheet .rb-modal-inner h2 {
+  font-size: 22px;
+  margin-bottom: 16px;
+}
+
+.rb-modal-sheet .rb-booking-note {
+  margin: 18px 0 0;
 }

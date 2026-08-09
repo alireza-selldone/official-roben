@@ -459,7 +459,12 @@ export function guestCapacity(listing) {
 
 export function buildAbout(listing, amenityLabel) {
   const beds = buildBeds(listing);
-  const highlights = listing.amenities.slice(0, 6).map(amenityLabel).join(", ").toLowerCase();
+
+  /* Only the first character is lowered, not the whole joined string: the
+     labels carry their own casing and `.toLowerCase()` across the lot turned
+     "Flat-screen TV" into "flat-screen tv". */
+  const labels = listing.amenities.slice(0, 6).map(amenityLabel).join(", ");
+  const highlights = labels.charAt(0).toLowerCase() + labels.slice(1);
   const paragraphs = [listing.description];
 
   paragraphs.push(
@@ -469,7 +474,11 @@ export function buildAbout(listing, amenityLabel) {
   );
 
   if (listing.address) {
-    paragraphs.push(`Getting here\nThe ${listing.roomType.toLowerCase()} sits at ${listing.address}, in ${listing.city}. The exact door number comes through once a booking is confirmed.`);
+    /* Most stored addresses already end with the city ("6 Seefeldstrasse, 8008
+       Zurich"), which made the sentence read "... 8008 Zurich, in Zurich". */
+    const hasCity = listing.city && listing.address.toLowerCase().includes(listing.city.toLowerCase());
+    const where = hasCity ? listing.address : `${listing.address}, in ${listing.city}`;
+    paragraphs.push(`Getting here\nThe ${listing.roomType.toLowerCase()} sits at ${where}. The exact door number comes through once a booking is confirmed.`);
   }
 
   const stars = Number(listing.attributes.star_class);
