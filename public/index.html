@@ -15,6 +15,12 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap"
       rel="stylesheet"
     />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
     <link rel="stylesheet" href="./styles.css" />
     <link
       rel="icon"
@@ -28,16 +34,37 @@
       <div class="rb-categories-track" id="categories"></div>
     </nav>
 
-    <main class="rb-page">
-      <div class="rb-explore-head">
-        <h1>Places that feel like somewhere</h1>
-        <!-- Written by explore.js from the catalogue actually rendered: the
-             count changes with the category filter and with ?scale=. -->
-        <p id="lede"></p>
+    <!-- Split at >=1180px: the results scroll, the map stays. Below that the
+         map panel becomes a full-screen overlay opened from the pill at the
+         bottom of the screen; a side map at phone width would be too narrow
+         to read and would halve the list. -->
+    <main class="rb-split">
+      <div class="rb-results">
+        <div class="rb-explore-head">
+          <h1>Places that feel like somewhere</h1>
+          <!-- Written by explore.js from the catalogue actually rendered: the
+               count changes with the category filter and with ?scale=. -->
+          <p id="lede"></p>
+        </div>
+        <div class="rb-grid" id="grid" aria-busy="true"></div>
+        <nav class="rb-pager" id="pager" aria-label="Stay results pages"></nav>
       </div>
-      <div class="rb-grid" id="grid" aria-busy="true"></div>
-      <nav class="rb-pager" id="pager" aria-label="Stay results pages"></nav>
+
+      <aside class="rb-map-panel" id="map-panel" aria-label="Map of results">
+        <div class="rb-map-canvas" id="results-map"></div>
+        <p class="rb-map-caption" id="map-caption"></p>
+        <button type="button" class="rb-map-close" data-close-map aria-label="Close map">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </aside>
     </main>
+
+    <button type="button" class="rb-map-toggle" data-open-map>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M9 3 3 5.5v15L9 18l6 3 6-2.5v-15L15 6zM9 3v15M15 6v15" />
+      </svg>
+      Map
+    </button>
 
     <footer class="rb-footer">
       <div class="rb-footer-inner">
@@ -47,6 +74,13 @@
       </div>
     </footer>
 
+    <!-- Classic script: Leaflet defines the global L, and it must be parsed
+         before the module runs. -->
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
     <script type="module" src="./explore.js"></script>
   </body>
 </html>

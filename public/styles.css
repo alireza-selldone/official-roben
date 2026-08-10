@@ -2279,3 +2279,259 @@ svg {
     text-align: center;
   }
 }
+
+/* ---------------------------------------------------------------------------
+ * Split view: results + map
+ *
+ * At >=1180px the results scroll against a map that stays put. Below that the
+ * map becomes a full-screen overlay opened from a pill — a side map at phone
+ * width would be too narrow to read and would halve the list.
+ * ------------------------------------------------------------------------- */
+
+:root {
+  --header-h: 85px;
+}
+
+.rb-results {
+  padding: 0 var(--page-pad);
+}
+
+.rb-map-panel {
+  position: relative;
+  background: #eee7df;
+}
+
+.rb-map-canvas {
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  /* OpenStreetMap's own sea colour. A globe-spanning result set fits at a
+     zoom where the tiles do not fill the panel; without this the surplus
+     reads as a broken tile layer rather than as ocean. */
+  background: #aad3df;
+}
+
+.rb-map-caption {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  z-index: 500;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(255, 252, 249, 0.94);
+  box-shadow: var(--shadow-card);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.rb-map-close,
+.rb-map-toggle {
+  display: none;
+}
+
+@media (min-width: 1180px) {
+  .rb-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44%;
+    align-items: start;
+  }
+
+  .rb-results {
+    max-width: 1040px;
+    margin-left: auto;
+  }
+
+  /* Sticks under the header and fills what is left of the viewport, so only
+     the list scrolls. */
+  .rb-map-panel {
+    position: sticky;
+    top: var(--header-h);
+    height: calc(100vh - var(--header-h));
+  }
+
+  /* The footer sits below both columns; without this the sticky map would
+     scroll away from under it and leave a gap. */
+  .rb-split + .rb-map-toggle {
+    display: none;
+  }
+}
+
+@media (max-width: 1179px) {
+  .rb-map-panel {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    display: none;
+  }
+
+  .rb-map-panel.is-open {
+    display: block;
+  }
+
+  /* Top-right, not top-left: Leaflet parks its zoom control top-left and the
+     two were sitting on top of each other. */
+  .rb-map-close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    z-index: 500;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+  }
+
+  .rb-map-close svg {
+    width: 16px;
+    height: 16px;
+    stroke-width: 2.2;
+  }
+
+  .rb-map-toggle {
+    position: fixed;
+    left: 50%;
+    bottom: 26px;
+    transform: translateX(-50%);
+    z-index: 45;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 12px 20px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 14.5px;
+    font-weight: 500;
+    box-shadow: 0 6px 20px -6px rgba(31, 27, 23, 0.6);
+  }
+
+  .rb-map-toggle svg {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Pins, clusters and the pin preview
+ * ------------------------------------------------------------------------- */
+
+.rb-price-pin,
+.rb-cluster-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(31, 27, 23, 0.28);
+  transition: background 0.12s ease, color 0.12s ease, transform 0.12s ease;
+}
+
+.rb-price-pin {
+  padding: 6px 11px;
+  font-size: 13px;
+}
+
+.rb-price-pin:hover,
+.rb-price-pin.is-active {
+  background: var(--ink);
+  color: #fff;
+  transform: translate(-50%, -50%) scale(1.08);
+  z-index: 600;
+}
+
+.rb-cluster-pin {
+  width: 40px;
+  height: 40px;
+  font-size: 14px;
+  background: var(--accent);
+  color: #fff;
+  border: 2px solid #fff;
+}
+
+.rb-cluster-pin:hover {
+  background: var(--accent-deep);
+  transform: translate(-50%, -50%) scale(1.08);
+}
+
+/* Leaflet's own popup chrome, restyled to match the cards. */
+.rb-preview-popup .leaflet-popup-content-wrapper {
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
+}
+
+.rb-preview-popup .leaflet-popup-content {
+  margin: 0;
+  width: 232px !important;
+}
+
+.rb-preview-popup .leaflet-popup-tip {
+  background: var(--surface);
+}
+
+/* Leaflet styles `.leaflet-container a` blue; the preview is a card, not a
+   link in prose, so it takes the page's ink instead. */
+.rb-preview-popup .rb-preview,
+.rb-preview-popup .rb-preview b {
+  display: block;
+  color: var(--ink);
+}
+
+.rb-preview img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  background: #f1ebe4;
+}
+
+.rb-preview-body {
+  padding: 10px 12px 12px;
+  display: grid;
+  gap: 2px;
+}
+
+.rb-preview-body > b {
+  font-size: 14.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-preview-body > span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.rb-preview-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 5px;
+  font-size: 13.5px;
+}
+
+.rb-preview-score {
+  color: var(--ink);
+}
+
+/* Card highlighted from a pin hover. */
+.rb-card.is-active .rb-card-media {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}

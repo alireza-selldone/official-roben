@@ -8,6 +8,7 @@
  */
 
 import { fetchListings, load, money, rating } from "./api.js";
+import { createResultsMap } from "./map.js";
 import { scaledCount } from "./scale.js";
 import { countryName, escapeHtml, formatRange, isoDate, readStay, renderHeader, STAR_ICON } from "./ui.js";
 
@@ -15,6 +16,8 @@ const grid = document.getElementById("grid");
 const categoryTrack = document.getElementById("categories");
 const pager = document.getElementById("pager");
 const lede = document.getElementById("lede");
+const mapPanel = document.getElementById("map-panel");
+const mapCaption = document.getElementById("map-caption");
 
 renderHeader(document.getElementById("header"));
 
@@ -89,6 +92,14 @@ categoryTrack.addEventListener("click", (event) => {
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.6-4.7-9.2-9.1C1.6 8 3.4 4.8 6.7 4.5c2-.2 3.8 1 4.6 2.4h1.4c.8-1.4 2.6-2.6 4.6-2.4 3.3.3 5.1 3.5 3.9 6.9-1.6 4.4-9.2 9.1-9.2 9.1z"/></svg>';
 const CHEVRON = (direction) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${direction === "prev" ? "M15 5 8 12l7 7" : "M9 5l7 7-7 7"}"/></svg>`;
 
+/**
+ * Extensionless on purpose. Cloudflare Pages strips `.html` and answers
+ * `/stay.html` with a 307 to `/stay`, so every card click was paying a
+ * redirect in production. The local dev server resolves the same path through
+ * the extensionless fallback in scripts/serve.mjs, so both agree.
+ */
+const STAY_HREF = "./stay";
+
 function stayParams() {
   return new URLSearchParams({ id: "", in: isoDate(stay.checkIn), out: isoDate(stay.checkOut), guests: String(stay.guests) });
 }
@@ -100,7 +111,7 @@ function card(listing) {
   const images = listing.images.length ? listing.images : [""];
 
   return `
-    <a class="rb-card" href="./stay.html?${params}" data-listing-id="${listing.id}" data-room-type="${escapeHtml(listing.roomType)}">
+    <a class="rb-card" href="${STAY_HREF}?${params}" data-listing-id="${listing.id}" data-room-type="${escapeHtml(listing.roomType)}">
       <div class="rb-card-media" data-carousel>
         <div class="rb-track" data-track>
           ${images.map((src, index) => `<img src="${escapeHtml(src)}" alt="${escapeHtml(listing.title)} — photo ${index + 1}" loading="${index ? "lazy" : "eager"}" />`).join("")}
@@ -278,6 +289,55 @@ function renderLede(count, cities) {
     : "Nothing matches that yet — try another destination or a different type.";
 }
 
+/* --------------------------------------------------------------------------
+ * Map
+ * ------------------------------------------------------------------------ */
+
+const resultsMap = createResultsMap(document.getElementById("results-map"), {
+  hrefFor: (listing) => {
+    const params = stayParams();
+    params.set("id", listing.id);
+    return `${STAY_HREF}?${params}`;
+  },
+  priceFor: (listing) => money(listing.price, listing.currency),
+  ratingFor: rating,
+  /* Pin hover -> card. The card is only highlighted, never scrolled to: the
+     list is the thing the reader is holding their place in. */
+  onHover: (id) => {
+    grid.querySelectorAll(".rb-card.is-active").forEach((card) => card.classList.remove("is-active"));
+    if (id === null) return;
+    grid.querySelector(`[data-listing-id="${CSS.escape(String(id))}"]`)?.classList.add("is-active");
+  },
+});
+
+/* Card hover -> pin, delegated so it survives every re-render. */
+grid.addEventListener("mouseover", (event) => {
+  const card = event.target.closest("[data-listing-id]");
+  if (card) resultsMap?.highlight(card.dataset.listingId);
+});
+grid.addEventListener("mouseout", (event) => {
+  if (event.target.closest("[data-listing-id]")) resultsMap?.highlight(null);
+});
+
+/* The map panel is a sticky column on a wide screen and a full-screen overlay
+   on a narrow one — the same element either way, so Leaflet is never rebuilt.
+   It only needs to be told to remeasure once it has been shown. */
+document.querySelector("[data-open-map]").addEventListener("click", () => {
+  mapPanel.classList.add("is-open");
+  document.body.style.overflow = "hidden";
+  requestAnimationFrame(() => resultsMap?.resize());
+});
+
+function closeMapOverlay() {
+  mapPanel.classList.remove("is-open");
+  document.body.style.overflow = "";
+}
+
+mapPanel.querySelector("[data-close-map]").addEventListener("click", closeMapOverlay);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && mapPanel.classList.contains("is-open")) closeMapOverlay();
+});
+
 function renderGrid() {
   const visible = listings.filter((listing) => {
     const matchesType = activeType === "all" || listing.roomType === activeType;
@@ -297,6 +357,12 @@ function renderGrid() {
     : `<p class="rb-empty">No stays match that yet. Try another destination or a different type.</p>`;
 
   renderPager(visible.length);
+
+  /* The map mirrors the page, not the whole catalogue. That is not obvious
+     from looking at it once there is a pager, so the caption says so. */
+  resultsMap?.show(slice);
+  mapCaption.textContent =
+    pages > 1 ? `Showing the ${slice.length} stays on page ${page} of ${pages}` : `Showing all ${slice.length} ${slice.length === 1 ? "stay" : "stays"}`;
 }
 
 async function start() {
