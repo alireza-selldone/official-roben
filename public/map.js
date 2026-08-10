@@ -175,10 +175,43 @@ export function createResultsMap(container, { onHover, hrefFor, priceFor, rating
     });
   }
 
+  /**
+   * Fit to the distinct cities on the current page, not to every jittered
+   * listing point.
+   *
+   * Semantically this is what the view is about — the page covers N cities,
+   * and the ±500m scatter within each one says nothing about where to look.
+   * In practice the bounds barely move, because the scatter is three orders
+   * of magnitude smaller than the distance between cities.
+   *
+   * It does NOT stop the European pins overlapping at the default view, and
+   * no fit can. The eight cities span Denver to Bali, 220 degrees of
+   * longitude; a 634px panel therefore gives about 2.9px per degree, and the
+   * 11 degrees from Barcelona to Berlin come to roughly 32px. Five ~50px
+   * price pins cannot be legible inside 32px at any padding. Separating them
+   * would need about 22px per degree, which is a panel some 4,800px wide.
+   *
+   * Given that, this fits ALL the cities and accepts the overlap: a results
+   * map that hides some of its results to tidy up the rest is worse than one
+   * that looks busy until you zoom. The overlap resolves on the first zoom
+   * in, and every pin stays hoverable and clickable.
+   */
   function fitToListings() {
     if (!listings.length) return;
-    const bounds = window.L.latLngBounds(listings.map((listing) => [Number(listing.lat), Number(listing.lng)]));
-    map.fitBounds(bounds, { padding: [48, 48], maxZoom: 13, animate: false });
+
+    const cities = new Map();
+    listings.forEach((listing) => {
+      const key = listing.city || `${listing.lat},${listing.lng}`;
+      if (!cities.has(key)) cities.set(key, [Number(listing.lat), Number(listing.lng)]);
+    });
+
+    map.fitBounds(window.L.latLngBounds([...cities.values()]), {
+      /* Enough that an edge city's pin, which is drawn centred on its point
+         and is wider than it is tall, is never clipped by the panel edge. */
+      padding: [60, 70],
+      maxZoom: 13,
+      animate: false,
+    });
     fitted = true;
   }
 

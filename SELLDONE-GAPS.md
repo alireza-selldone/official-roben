@@ -200,7 +200,42 @@ a platform gap. It is recorded here because it produces listing-shaped objects
 that are not listings, and anyone reading the grid at `?scale=100` deserves to
 know which eight are real.
 
-## Gap 10 — `media_limit` is capped at 3
+## Gap 10 — Exchange rates move underneath the storefront
+
+The shop's rate table mixes rates a human set (`auto: false`) with rates
+Selldone maintains itself (`system: true`). The system ones change without
+anybody touching the shop, and since listings are priced in EUR, USD and CHF
+and displayed in EUR, a moved rate moves a displayed price.
+
+**Observed:** three different values for `EUR->CHF` inside a few hours —
+`0.9338041601139094`, then `0.9331944680171191`, then `0.934343919244782`.
+Lakeside Cottage Zurich is stored as 175 CHF, so its display price went
+**€187 → €188 → €187** across those reads. No change in the shop's own data,
+and no change in this repository.
+
+**What this means in practice:**
+
+- Converted prices are stable within **one page load** — the rate table is
+  fetched once and every figure on the page derives from that snapshot, so
+  nothing on screen can disagree with itself.
+- They are **not** stable between page loads, let alone between days. The
+  drift above happened inside a single afternoon. A screenshot of a converted
+  price is not byte-comparable with one taken an hour later, and any test
+  asserting an exact converted price will eventually fail for reasons that
+  have nothing to do with the code.
+- Prices in a listing's own currency (Berlin €110, Rome €135, Paris €120,
+  Barcelona €210) are unaffected — there is no conversion to drift.
+
+**The arithmetic invariant is untouched.** The one-rounding-step rule still
+holds either side of a rate change: the converted nightly rate is rounded once
+on the way in, and the widget multiplies up from that integer. Before the move
+it read `€187 × 2 = €374`; after, `€188 × 2 = €376`. Both add up.
+
+**Selldone would need:** nothing to fix — this is currency behaving like
+currency. It is recorded so that a future reader comparing screenshots between
+passes does not go looking for a bug in the price path.
+
+## Gap 11 — `media_limit` is capped at 3
 
 The listing collection endpoint rejects `media_limit` above 3 with a 422, so a
 results grid cannot show more than three photos per card without an extra
