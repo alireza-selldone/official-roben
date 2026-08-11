@@ -465,7 +465,14 @@ start();
  * understands — a destination search or a type filter. Nothing that has no
  * page behind it is rendered as a link; the about column is prose, and only
  * the two external destinations that genuinely exist are linked.
+ *
+ * Editorial, not a report. The per-city counts are gone: "Barcelona 2" tells a
+ * visitor nothing they wanted to know and made the columns read like debug
+ * output. Destinations are capped at the six with the most stays — a footer is
+ * a handful of good starting points, not an index of all 25 cities.
  * ------------------------------------------------------------------------ */
+
+const FOOTER_ROWS = 6;
 
 function renderFooter() {
   const host = document.getElementById("footer-cols");
@@ -475,34 +482,34 @@ function renderFooter() {
   listings.forEach((listing) => {
     if (listing.city) byCity.set(listing.city, (byCity.get(listing.city) || 0) + 1);
   });
-  const top = [...byCity.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8);
-  const types = [...new Set(listings.map((listing) => listing.roomType))].sort();
+  const top = [...byCity.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, FOOTER_ROWS);
+  /* Both link columns follow the same rule — the six most stocked, not an
+     index. The complete set of types is one tap away in the category strip,
+     and the complete set of cities is one search away. */
+  const byType = new Map();
+  listings.forEach((listing) => byType.set(listing.roomType, (byType.get(listing.roomType) || 0) + 1));
+  const types = [...byType.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, FOOTER_ROWS);
 
   host.innerHTML = `
     <div class="rb-footer-col">
-      <h2>Top destinations</h2>
+      <h2>Where to go</h2>
       <ul>
-        ${top
-          .map(
-            ([city, count]) =>
-              `<li><a href="./?q=${encodeURIComponent(city)}">${escapeHtml(city)} <span class="rb-footer-count">${count} stay${count === 1 ? "" : "s"}</span></a></li>`,
-          )
-          .join("")}
+        ${top.map(([city]) => `<li><a href="./?q=${encodeURIComponent(city)}">${escapeHtml(city)}</a></li>`).join("")}
       </ul>
     </div>
     <div class="rb-footer-col">
-      <h2>Stay types</h2>
+      <h2>What to stay in</h2>
       <ul>
-        ${types.map((type) => `<li><a href="./?type=${encodeURIComponent(type)}">${escapeHtml(type)}s</a></li>`).join("")}
+        ${types.map(([type]) => `<li><a href="./?type=${encodeURIComponent(type)}">${escapeHtml(type)}s</a></li>`).join("")}
       </ul>
     </div>
     <div class="rb-footer-col rb-footer-about">
       <h2>About Roben</h2>
       <p>
-        Roben is one of two storefronts built over the same Selldone shop — same
-        ${listings.filter((listing) => listing.id < 900000).length} homes, same photographs, same prices, a deliberately different product.
+        One of two storefronts over the same Selldone shop — the same
+        ${listings.filter((listing) => listing.id < 900000).length} homes and the same photographs, built as a deliberately
+        different product.
       </p>
-      <p>Questions about a stay go to the host through the listing itself. There is no call centre, and no booking is taken here.</p>
       <div class="rb-footer-links">
         <a href="https://selldone.com" rel="noopener">Selldone</a>
         <a href="https://booking.selldone.shop/vendor/" target="_blank" rel="noopener">The host-side demo</a>
