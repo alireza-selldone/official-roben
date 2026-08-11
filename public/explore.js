@@ -450,8 +450,62 @@ async function start() {
   if (!result) return;
 
   listings = result;
+  renderFooter();
   renderCategories([...new Set(listings.map((listing) => listing.roomType))].sort());
   renderGrid();
 }
 
 start();
+
+/* --------------------------------------------------------------------------
+ * Footer
+ *
+ * Built from the catalogue rather than hand-written, so it cannot list a city
+ * the shop no longer has. Every link resolves to a view this page already
+ * understands — a destination search or a type filter. Nothing that has no
+ * page behind it is rendered as a link; the about column is prose, and only
+ * the two external destinations that genuinely exist are linked.
+ * ------------------------------------------------------------------------ */
+
+function renderFooter() {
+  const host = document.getElementById("footer-cols");
+  if (!host || !listings.length) return;
+
+  const byCity = new Map();
+  listings.forEach((listing) => {
+    if (listing.city) byCity.set(listing.city, (byCity.get(listing.city) || 0) + 1);
+  });
+  const top = [...byCity.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8);
+  const types = [...new Set(listings.map((listing) => listing.roomType))].sort();
+
+  host.innerHTML = `
+    <div class="rb-footer-col">
+      <h2>Top destinations</h2>
+      <ul>
+        ${top
+          .map(
+            ([city, count]) =>
+              `<li><a href="./?q=${encodeURIComponent(city)}">${escapeHtml(city)} <span class="rb-footer-count">${count} stay${count === 1 ? "" : "s"}</span></a></li>`,
+          )
+          .join("")}
+      </ul>
+    </div>
+    <div class="rb-footer-col">
+      <h2>Stay types</h2>
+      <ul>
+        ${types.map((type) => `<li><a href="./?type=${encodeURIComponent(type)}">${escapeHtml(type)}s</a></li>`).join("")}
+      </ul>
+    </div>
+    <div class="rb-footer-col rb-footer-about">
+      <h2>About Roben</h2>
+      <p>
+        Roben is one of two storefronts built over the same Selldone shop — same
+        ${listings.filter((listing) => listing.id < 900000).length} homes, same photographs, same prices, a deliberately different product.
+      </p>
+      <p>Questions about a stay go to the host through the listing itself. There is no call centre, and no booking is taken here.</p>
+      <div class="rb-footer-links">
+        <a href="https://selldone.com" rel="noopener">Selldone</a>
+        <a href="https://booking.selldone.shop/vendor/" target="_blank" rel="noopener">The host-side demo</a>
+      </div>
+    </div>`;
+}

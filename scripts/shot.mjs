@@ -179,6 +179,14 @@ const bands = process.env.CLIP ? process.env.CLIP.split(";").map((band) => band.
 mkdirSync(dirname(out), { recursive: true });
 
 for (const [index, band] of bands.entries()) {
+  /* Optional PRE_BAND=<expression> — run before each band, with `__band` set
+     to its index. One Chrome launch can then capture several states of the
+     same page (five themes, say) instead of paying startup five times. */
+  if (process.env.PRE_BAND) {
+    await evaluate(`(function(__band){ ${process.env.PRE_BAND} })(${index})`);
+    await sleep(500);
+  }
+
   const frame = await send("Page.captureScreenshot", {
     format: "png",
     captureBeyondViewport: true,

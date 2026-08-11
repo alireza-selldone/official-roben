@@ -8,6 +8,7 @@
 
 import { addMonths, fromKey, startOfDay, twoMonths } from "./calendar.js";
 import { openDismissable } from "./overlay.js";
+import { renderThemeSwitcher } from "./theme.js";
 
 /* ---------------------------------------------------------------------------
  * Wordmark
@@ -17,7 +18,7 @@ import { openDismissable } from "./overlay.js";
  * artwork for this project — the Lodera doorway mark is not reused here.
  * ------------------------------------------------------------------------- */
 export const WORDMARK = `
-<a class="rb-wordmark" href="./index.html" aria-label="Roben — home">
+<a class="rb-wordmark" href="./" aria-label="Roben — home">
   <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">
     <path d="M16 3.4c6.1 0 10.6 4.3 10.6 9.9 0 5-3 8.4-7.4 9.9l2.6 5.4h-4.3l-2.3-4.9c-.4 0-.8.1-1.2.1-6.1 0-10.6-4.3-10.6-10S9.9 3.4 16 3.4Z" fill="currentColor" opacity=".16"/>
     <path d="M5.4 22.8c4-.6 6.9-2.6 8.7-6 1.8-3.4 2-7 .6-10.9 5.7 1.1 9.6 5.2 10.6 10.6.9 4.7-1.2 8.9-5 10.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
@@ -323,15 +324,26 @@ export function renderHeader(target, { compact = false, onSearch = null } = {}) 
         <div class="rb-pop rb-pop-who" data-pop="who" role="dialog" aria-label="Choose guests" hidden></div>
       </form>
       <nav class="rb-header-links">
-        <a href="./index.html">Become a host</a>
-        <button type="button" class="rb-avatar" aria-label="Account">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-          <span class="rb-avatar-dot"></span>
-        </button>
+        <!-- The host side of this same shop is the Lodera demo: a different
+             storefront over the same 28 listings. Roben is guest-facing and
+             deliberately has no dashboard of its own. -->
+        <a
+          class="rb-dashboard"
+          href="https://booking.selldone.shop/vendor/"
+          target="_blank"
+          rel="noopener"
+          title="Opens Lodera, the host-side storefront over this same Selldone shop"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v4h-7zM13 12h7v8h-7zM4 15h7v5H4z"/></svg>
+          <span>Host dashboard</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16 8M9 8h7v7"/></svg>
+        </a>
+        <span data-theme-switcher></span>
       </nav>
     </div>`;
 
   wireSearch(target.querySelector("[data-search]"), state, onSearch);
+  renderThemeSwitcher(target.querySelector("[data-theme-switcher]"));
 }
 
 function wireSearch(form, state, onSearch) {

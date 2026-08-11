@@ -19,8 +19,11 @@
   --muted: #857a70;
   --line: #ece5dd;
   --line-strong: #dcd2c7;
-  --accent: #d2603a;
-  --accent-deep: #a8462a;
+  /* 4.67:1 against white — white text sits on this in the search button,
+     Reserve, the map pill and cluster pins. The previous #d2603a measured
+     3.84 and failed. */
+  --accent: #bf5330;
+  --accent-deep: #99401f;
   --accent-wash: #fdf1ea;
 
   --radius-lg: 20px;
@@ -2917,5 +2920,380 @@ svg {
 
   .rb-cal-nav {
     top: 18px;
+  }
+}
+
+/* ===========================================================================
+ * THEMES — five warm colourways
+ *
+ * Only accent and surface tokens move. Type, spacing, radii and the mark are
+ * fixed across all five: this is a re-tint, not five designs.
+ *
+ * Every accent below clears 4.5:1 against white, because white sits on it in
+ * the search button, Reserve, the mobile map pill and the map's cluster pins.
+ * The original terracotta (#d2603a) measured 3.84 and did not; it is now
+ * #bf5330 at 4.67, which is the same colour a shade deeper. Checked with a
+ * contrast script, not by eye.
+ * ======================================================================== */
+
+:root[data-theme="olive"] {
+  --accent: #6b7a3a;
+  --accent-deep: #53602c;
+  --accent-wash: #f2f4e8;
+  --bg: #fdfdf7;
+  --line: #e8e9dc;
+  --line-strong: #d3d5c2;
+}
+
+:root[data-theme="clay"] {
+  --accent: #9d6a3f;
+  --accent-deep: #7c5230;
+  --accent-wash: #f9f0e2;
+  --bg: #fffbf4;
+  --line: #ece2d2;
+  --line-strong: #dbcdb8;
+}
+
+:root[data-theme="brick"] {
+  --accent: #9e3b32;
+  --accent-deep: #7c2b24;
+  --accent-wash: #fbeceb;
+  --bg: #fffaf8;
+  --line: #eddfdc;
+  --line-strong: #ddc9c5;
+}
+
+:root[data-theme="cypress"] {
+  --accent: #3f7a6e;
+  --accent-deep: #2f5d54;
+  --accent-wash: #e9f3f0;
+  --bg: #fafdfb;
+  --line: #dfeae6;
+  --line-strong: #c8d8d3;
+}
+
+/* The header is translucent over the page, so its tint has to follow the
+   theme's ground rather than staying the default cream. */
+.rb-header {
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+}
+
+/* Theme swatches. Painted here, keyed on the id, so theme.js holds no colour
+   and the two cannot drift apart. */
+.rb-theme-dot[data-theme-id="terracotta"] {
+  background: #bf5330;
+}
+.rb-theme-dot[data-theme-id="olive"] {
+  background: #6b7a3a;
+}
+.rb-theme-dot[data-theme-id="clay"] {
+  background: #9d6a3f;
+}
+.rb-theme-dot[data-theme-id="brick"] {
+  background: #9e3b32;
+}
+.rb-theme-dot[data-theme-id="cypress"] {
+  background: #3f7a6e;
+}
+
+/* ===========================================================================
+ * Selldone attribution strip
+ *
+ * FIXED VALUES, NOT TOKENS. This is the one element deliberately shared with
+ * the Lodera demo, and it is Selldone's mark rather than Roben's: it must look
+ * identical in all five themes and identical to the other storefront. If a
+ * later pass "helpfully" converts these to tokens, the strip starts drifting
+ * with the palette and stops being attribution.
+ * ======================================================================== */
+
+.rb-platform {
+  background: #fffaf0; /* Selldone cream — fixed */
+}
+
+.rb-platform-inner {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  /* Slim: attribution, not a banner. */
+  padding: 5px var(--page-pad);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* A FILLED heart. Everything else here is stroked at 1.7, and a stroked heart
+   at 13px reads as a smudge. */
+.rb-platform-heart {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  fill: #e0102a; /* Selldone red — fixed */
+  stroke: none;
+}
+
+.rb-platform-made {
+  color: #101010; /* fixed */
+  font-weight: 500;
+}
+
+.rb-platform-brand {
+  color: #6b30c9; /* Selldone purple — fixed */
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.rb-platform-brand:hover,
+.rb-platform-brand:focus-visible {
+  text-decoration: underline;
+}
+
+/* The focus ring cannot be the theme accent either — it would tie the strip to
+   the palette. Purple, from the strip's own colours. */
+.rb-platform-brand:focus-visible {
+  outline: 2px solid #6b30c9;
+  outline-offset: 2px;
+}
+
+/* ===========================================================================
+ * Header controls
+ * ======================================================================== */
+
+.rb-dashboard {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13.5px;
+  white-space: nowrap;
+}
+
+.rb-dashboard:hover {
+  border-color: var(--ink);
+}
+
+.rb-dashboard svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.rb-theme {
+  position: relative;
+}
+
+.rb-theme-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13.5px;
+}
+
+.rb-theme-trigger:hover {
+  border-color: var(--ink);
+}
+
+.rb-theme-dot {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(31, 27, 23, 0.16);
+}
+
+.rb-theme-caret {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.2;
+  color: var(--muted);
+}
+
+.rb-theme-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 60;
+  width: 268px;
+  padding: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
+}
+
+.rb-theme-panel[hidden] {
+  display: none;
+}
+
+.rb-theme-head {
+  margin: 2px 0 8px;
+  padding: 0 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.rb-theme-panel ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rb-theme-option {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 9px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  text-align: left;
+}
+
+.rb-theme-option:hover {
+  background: var(--accent-wash);
+}
+
+.rb-theme-option-text {
+  display: grid;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+
+.rb-theme-option-label {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.rb-theme-option-hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.rb-theme-tick {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  stroke-width: 2.4;
+  color: var(--accent);
+  opacity: 0;
+}
+
+.rb-theme-option[aria-current="true"] .rb-theme-tick {
+  opacity: 1;
+}
+
+/* ===========================================================================
+ * Footer
+ *
+ * Every link here resolves to a real view: destinations and stay types are
+ * searches this page already understands, and the two external links go to
+ * pages that exist. Nothing that has no page yet is rendered as a link.
+ * ======================================================================== */
+
+.rb-footer-cols {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 44px var(--page-pad) 8px;
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1.2fr;
+  gap: 40px;
+}
+
+.rb-footer-col h2 {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink);
+  margin-bottom: 14px;
+}
+
+.rb-footer-col ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 9px;
+}
+
+.rb-footer-col a {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.rb-footer-col a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.rb-footer-count {
+  color: var(--muted);
+}
+
+.rb-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+
+.rb-footer-about p {
+  margin: 0 0 12px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  max-width: 42ch;
+}
+
+@media (max-width: 900px) {
+  .rb-footer-cols {
+    grid-template-columns: 1fr;
+    gap: 30px;
+    padding-top: 34px;
+  }
+}
+
+@media (max-width: 1024px) {
+  /* The label goes, the swatch stays — the dot is the part that says which
+     theme is on, and the header has no room for two more words at this size. */
+  .rb-theme-name,
+  .rb-dashboard span {
+    display: none;
+  }
+
+  /* An older rule hides every <a> in the header nav at this width, which took
+     the dashboard link with it. It is a control, not one of the text links
+     that rule was written for. */
+  .rb-header-links a.rb-dashboard {
+    display: inline-flex;
+    padding: 9px 11px;
+  }
+}
+
+@media (max-width: 760px) {
+  .rb-header-links {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .rb-theme-panel {
+    right: 0;
+    width: min(268px, calc(100vw - 32px));
   }
 }
