@@ -2338,9 +2338,16 @@ svg {
     align-items: start;
   }
 
-  .rb-results {
+  /* Only the split needs a narrow, right-aligned results column. Without a
+     map the results own the full width and simply centre. */
+  body.has-map .rb-results {
     max-width: 1040px;
     margin-left: auto;
+  }
+
+  body:not(.has-map) .rb-results {
+    max-width: var(--page-max);
+    margin: 0 auto;
   }
 
   /* Sticks under the header and fills what is left of the viewport, so only
@@ -2534,4 +2541,139 @@ svg {
 .rb-card.is-active .rb-card-media {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+ * Map appears only with a search on
+ *
+ * Unfiltered, the catalogue spans 25 cities on four continents and the map is
+ * a world view — mostly ocean, European pins stacked on each other. It earns
+ * its half of the screen only once a destination or a type has narrowed the
+ * results. explore.js puts `has-map` on <body> when that is true.
+ * ------------------------------------------------------------------------- */
+
+.rb-map-panel,
+.rb-map-toggle {
+  display: none;
+}
+
+@media (min-width: 1180px) {
+  /* Without a search the results take the whole width, and the grid fills it
+     with more columns rather than stretching two. */
+  .rb-split {
+    display: block;
+  }
+
+  body.has-map .rb-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44%;
+    align-items: start;
+  }
+
+  body.has-map .rb-map-panel {
+    display: block;
+  }
+}
+
+@media (max-width: 1179px) {
+  body.has-map .rb-map-toggle {
+    display: inline-flex;
+  }
+
+  body.has-map .rb-map-panel.is-open {
+    display: block;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Compact cards in the split column
+ *
+ * At full width the card is right; sharing the viewport with a map it was too
+ * tall, and the first row's price sat on the fold — visible at 900px, cut on
+ * any shorter laptop. A shallower image and tighter type lift the whole first
+ * row clear. Below 1180 the cards keep their original size.
+ * ------------------------------------------------------------------------- */
+
+@media (min-width: 1180px) {
+  body.has-map .rb-explore-head {
+    padding: 26px 0 2px;
+  }
+
+  body.has-map .rb-explore-head h1 {
+    font-size: clamp(24px, 2.1vw, 30px);
+  }
+
+  body.has-map .rb-explore-head p {
+    font-size: 14px;
+  }
+
+  body.has-map .rb-grid {
+    gap: 26px 20px;
+    padding: 22px 0 60px;
+  }
+
+  body.has-map .rb-card-media {
+    aspect-ratio: 4 / 3;
+  }
+
+  body.has-map .rb-card-body {
+    padding-top: 10px;
+    gap: 0;
+  }
+
+  body.has-map .rb-card-title h3 {
+    font-size: 14.5px;
+  }
+
+  body.has-map .rb-card-meta {
+    font-size: 13.5px;
+  }
+
+  body.has-map .rb-card-price {
+    margin-top: 4px;
+    font-size: 14.5px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Wider search bar
+ *
+ * WHERE now has to hold names like "Joshua Tree" and "Windermere" from a
+ * 25-city catalogue, so it gets more room than WHEN or WHO, which hold a
+ * fixed-width date range and a short guest count.
+ * ------------------------------------------------------------------------- */
+
+@media (min-width: 1025px) {
+  .rb-header-inner {
+    /* `auto` sized the middle column to the pill's content, so max-width was
+       never reached however large it was set. */
+    grid-template-columns: 1fr minmax(0, 720px) 1fr;
+    gap: 18px;
+  }
+
+  .rb-search {
+    width: 100%;
+    max-width: 720px;
+  }
+
+  .rb-search-seg[data-seg="where"] {
+    flex: 1.6;
+    min-width: 190px;
+  }
+
+  .rb-search-seg[data-seg="when"],
+  .rb-search-seg[data-seg="who"] {
+    flex: 1;
+    min-width: 124px;
+  }
+
+  /* The value no longer needs its own clamp — the segment sizes it now, and a
+     hard 160px was what cut the longer names off. */
+  .rb-seg-value {
+    max-width: none;
+  }
+
+  .rb-search.is-open .is-active input[type="text"] {
+    width: 300px;
+  }
 }

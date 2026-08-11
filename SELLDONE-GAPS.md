@@ -38,7 +38,7 @@ stored (prices converted with the shop's own exchange rate table):
 
 ## Gap 1 — There is no review entity
 
-`reviews_count` is `0` on all eight listings, and a listing item has no review
+`reviews_count` is `0` on all 28 listings, and a listing item has no review
 sub-resource at all: no author, no body, no date, no per-category score, no
 distribution. The only rating the platform stores for a listing is a single
 `guest_score` number in `public_attributes`.
@@ -62,7 +62,7 @@ returning the distribution, and a topic/keyword rollup.
 
 ## Gap 2 — There is no host
 
-`company` is `null` on every listing and there is no host, owner or manager
+`company` is `null` on all 28 listings and there is no host, owner or manager
 entity attached to a listing item.
 
 **Generated:** the host's name, years hosting, response rate, response time and
@@ -130,18 +130,24 @@ Amenities are a flat array of lowercase codes — `wifi`, `coffee_machine`,
 `non_smoking` — with no labels, icons, grouping or ordering.
 
 **Supplied by this project:** the label and glyph for each of the 34 codes the
-eight listings use, in [`public/ui.js`](public/ui.js).
+catalogue uses, in [`public/ui.js`](public/ui.js). The count held at 34 as the
+shop grew from 8 listings to 28 — the vocabulary was already complete.
 
 **Selldone would need:** an amenity dictionary with display names, categories
 and icon keys.
 
 ## Gap 8 — Coordinates are city centroids, not street positions
 
-`lat` / `lng` are real stored values and the map plots them unaltered, but they
-resolve to the middle of the city rather than to the property. Zurich's cottage
-stores `47.3769, 8.5417` — Zürich Hauptbahnhof — while its `address` reads
-"6 Seefeldstrasse, 8008 Zurich", about 1.5 km away. The same pattern holds
-across the eight listings: every one carries its city's centroid.
+**Partly resolved by the 28-listing catalogue.** The 20 listings added later
+carry genuine street positions to five decimal places, and they land where
+their addresses say: listing 106 plots at `48.88643, 2.33667`, which is Rue
+Lepic in Montmartre, exactly as addressed.
+
+The original 8 still do not. They store four-decimal city centroids: Zurich's
+cottage is at `47.3769, 8.5417` — Zürich Hauptbahnhof — while its `address`
+reads "6 Seefeldstrasse, 8008 Zurich", about 1.5 km away. So the catalogue is
+now split, 20 accurate and 8 approximate, with nothing in the data to
+distinguish them beyond the decimal places.
 
 **Deliberately not worked around.** The map shows what the shop stores. Nudging
 the pin toward the address, or geocoding the address ourselves, would put a
@@ -151,15 +157,15 @@ tells the reader the pin is approximate, which happens to be true twice over.
 **Selldone would need:** either geocoding on address entry, or a map picker in
 the listing editor, so `lat`/`lng` describe the property rather than the town.
 
-## Gap 9 — Eight listings is not a catalogue
+## Gap 9 — A small catalogue cannot exercise catalogue features
 
-Filters, map clustering and pagination cannot be built or judged against eight
-rows. Eight pins never overlap, eight cards never paginate, and a price filter
-over eight listings tells you nothing about whether it works. The shop holds
-eight and this project may not add to it.
+Filters, map clustering and pagination cannot be judged against a handful of
+rows. Written when the shop held 8; it now holds 28, which paginates and
+clusters for real, but is still short of the scale at which these features are
+stressed.
 
 **Generated:** a client-side scaling layer, [`public/scale.js`](public/scale.js),
-which expands the eight real listings into a catalogue of up to 200 for
+which expands the real listings into a catalogue of up to 200 for
 development and demonstration. Each copy derives from a real listing but varies
 its title, subtitle, description, coordinates, nightly rate, guest score,
 review count and photo order.
@@ -204,8 +210,8 @@ know which eight are real.
 
 The shop's rate table mixes rates a human set (`auto: false`) with rates
 Selldone maintains itself (`system: true`). The system ones change without
-anybody touching the shop, and since listings are priced in EUR, USD and CHF
-and displayed in EUR, a moved rate moves a displayed price.
+anybody touching the shop, and since listings are priced in EUR, USD, GBP and
+CHF and displayed in EUR, a moved rate moves a displayed price.
 
 **Observed:** three different values for `EUR->CHF` inside a few hours —
 `0.9338041601139094`, then `0.9331944680171191`, then `0.934343919244782`.
@@ -235,7 +241,31 @@ it read `€187 × 2 = €374`; after, `€188 × 2 = €376`. Both add up.
 currency. It is recorded so that a future reader comparing screenshots between
 passes does not go looking for a bug in the price path.
 
-## Gap 11 — `media_limit` is capped at 3
+## Gap 11 — The listing collection pages at 24 and only whispers about it
+
+`GET /listing/items` returns 24 rows by default. It does not error, does not
+set a flag, and does not say "page 1 of 2" — the only sign is that `total`
+disagrees with `items.length`.
+
+**How it surfaced:** the shop grew from 8 listings to 28 and this storefront
+carried on rendering 24 of them, with correct-looking counts derived from the
+short array. Everything downstream — the lede, the pager, the map, the
+destination spread — was confidently wrong. Nothing failed.
+
+**Two further edges:** `limit` is accepted up to 100; `limit=101` and above are
+answered with a **302 to a non-JSON body** rather than a validation error, so
+asking for too much fails as a redirect rather than as a message. Past 100
+listings a client has to page through `offset`.
+
+**What this project does:** asks for `limit=100` explicitly and compares
+`total` against what came back, warning to the console on a mismatch, so the
+next time the shop outgrows a page it says so instead of quietly truncating.
+
+**Selldone would need:** a default that does not silently truncate, or at
+minimum a `has_more` / `next_offset` in the response and a validation error
+instead of a redirect when `limit` is out of range.
+
+## Gap 12 — `media_limit` is capped at 3
 
 The listing collection endpoint rejects `media_limit` above 3 with a 422, so a
 results grid cannot show more than three photos per card without an extra

@@ -31,6 +31,19 @@ const TIMEOUT_MS = 40000;
 const LIST_MEDIA_LIMIT = 3;
 
 /**
+ * The collection endpoint pages at 24 by default and says so only in `total`.
+ * Without this the shop's 28 listings arrived as 24 with no error — the four
+ * missing ones simply were not in the array, and every count on the page was
+ * quietly wrong.
+ *
+ * 100 is the ceiling: `limit=101` and above are answered with a 302 to a
+ * non-JSON body rather than a validation error, so asking for more than the
+ * endpoint allows fails as a redirect, not as a message. Past 100 listings
+ * this needs paging through `offset`; the check below is what will say so.
+ */
+const LIST_LIMIT = 100;
+
+/**
  * Display currency. The shop supports USD, EUR, CHF and GBP; EUR is the
  * currency the most listings are natively priced in, so it needs the least
  * conversion. Prices in other currencies are converted with the shop's own
@@ -188,10 +201,18 @@ function realListings() {
   if (!realListingsPromise) {
     realListingsPromise = Promise.all([
       loadRates(),
-      getJson(`/shops/@${SHOP_HANDLE}/listing/items?category_id=${CATEGORY_ID}&media_limit=${LIST_MEDIA_LIMIT}`),
+      getJson(`/shops/@${SHOP_HANDLE}/listing/items?category_id=${CATEGORY_ID}&media_limit=${LIST_MEDIA_LIMIT}&limit=${LIST_LIMIT}`),
     ]).then(([rates, body]) => {
       const items = body?.items || [];
       if (!items.length) throw new Error("The shop returned no stays.");
+
+      /* Loud rather than silent: if the shop ever holds more than one page of
+         listings again, this says so instead of rendering a short catalogue
+         that looks complete. */
+      const total = Number(body?.total);
+      if (Number.isFinite(total) && total > items.length) {
+        console.warn(`Roben: the shop reports ${total} listings but returned ${items.length}. Raise LIST_LIMIT in api.js.`);
+      }
       return items.map((item) => normalize(item, rates));
     });
   }

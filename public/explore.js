@@ -319,6 +319,32 @@ grid.addEventListener("mouseout", (event) => {
   if (event.target.closest("[data-listing-id]")) resultsMap?.highlight(null);
 });
 
+/**
+ * The map appears only once a search is on — a destination typed into WHERE,
+ * or a category chosen. Browsing the whole catalogue cold, it is not there.
+ *
+ * Unfiltered, the results span 25 cities across four continents, and a map of
+ * that is a world view: mostly ocean, with the European pins stacked on top of
+ * one another because 11 degrees of longitude come to about 30 pixels at that
+ * zoom. It answers no question anyone was asking. Narrowed to a destination or
+ * a type, the same map fits a region and starts being useful.
+ */
+function searchActive() {
+  return Boolean(query) || activeType !== "all";
+}
+
+let mapWasVisible = false;
+
+function syncMapVisibility() {
+  const visible = searchActive();
+  document.body.classList.toggle("has-map", visible);
+
+  /* Leaflet measured itself against a hidden container, so the first time the
+     panel is actually shown it has to remeasure and re-fit. */
+  if (visible && !mapWasVisible) requestAnimationFrame(() => resultsMap?.resize());
+  mapWasVisible = visible;
+}
+
 /* The map panel is a sticky column on a wide screen and a full-screen overlay
    on a narrow one — the same element either way, so Leaflet is never rebuilt.
    It only needs to be told to remeasure once it has been shown. */
@@ -360,6 +386,7 @@ function renderGrid() {
 
   /* The map mirrors the page, not the whole catalogue. That is not obvious
      from looking at it once there is a pager, so the caption says so. */
+  syncMapVisibility();
   resultsMap?.show(slice);
   mapCaption.textContent =
     pages > 1 ? `Showing the ${slice.length} stays on page ${page} of ${pages}` : `Showing all ${slice.length} ${slice.length === 1 ? "stay" : "stays"}`;
