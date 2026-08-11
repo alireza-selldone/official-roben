@@ -19,12 +19,23 @@ const lede = document.getElementById("lede");
 const mapPanel = document.getElementById("map-panel");
 const mapCaption = document.getElementById("map-caption");
 
-renderHeader(document.getElementById("header"));
+renderHeader(document.getElementById("header"), {
+  /* The explore page applies a search itself instead of navigating: the
+     catalogue is already in memory, and a reload would refetch an API that has
+     been seen to take 26 seconds. */
+  onSearch: (params) => applySearch(params),
+});
 
-const stay = readStay();
-const query = (new URLSearchParams(location.search).get("q") || "").trim().toLowerCase();
+/* Mutable, because a search is applied in place rather than by reloading —
+   see the onSearch handler below. */
+let stay = readStay();
+let query = (new URLSearchParams(location.search).get("q") || "").trim().toLowerCase();
 let listings = [];
-let activeType = "all";
+
+/* The chosen category lives in the URL as `type`, so it survives a search and
+   a reload. It also drives whether the map is shown, so losing it silently
+   used to lose the map too. */
+let activeType = new URLSearchParams(location.search).get("type") || "all";
 
 /**
  * Paged, not load-more.
@@ -81,7 +92,10 @@ categoryTrack.addEventListener("click", (event) => {
   /* A new filter is a new result set, so it starts at its first page rather
      than stranding the reader on page 4 of a three-page list. */
   page = 1;
-  history.replaceState({ page }, "", urlForPage(1));
+  const params = new URLSearchParams(location.search);
+  activeType === "all" ? params.delete("type") : params.set("type", activeType);
+  params.delete("page");
+  history.replaceState({ page }, "", `${location.pathname}${params.toString() ? `?${params}` : ""}`);
   renderGrid();
 });
 
@@ -250,6 +264,32 @@ function renderPager(total) {
     <span class="rb-page-count">Page ${page} of ${pages}</span>`;
 }
 
+/**
+ * Applies a search without reloading.
+ *
+ * Everything the search bar can change — destination, dates, guests — is
+ * already applied client-side against a catalogue that is in memory, so a full
+ * navigation would only buy a refetch of a slow API and a skeleton flash. The
+ * URL is updated to match so reload, back and forward still land on the same
+ * result set; the stay page, which has no grid, still navigates instead.
+ */
+function applySearch(params) {
+  query = (params.get("q") || "").trim().toLowerCase();
+  activeType = params.get("type") || "all";
+  page = 1;
+
+  const url = `${location.pathname}${params.toString() ? `?${params}` : ""}`;
+  history.pushState({ page }, "", url);
+
+  /* Dates and guests are read back through the same helper the page booted
+     with, so a searched-for stay and a linked-to stay are parsed identically. */
+  stay = readStay();
+
+  categoryTrack.querySelectorAll(".rb-chip").forEach((chip) => chip.classList.toggle("is-on", chip.dataset.type === activeType));
+  renderGrid();
+  document.querySelector(".rb-explore-head")?.scrollIntoView({ block: "start" });
+}
+
 /** Page lives in the URL, so reload and back/forward restore the same set. */
 function urlForPage(number) {
   const params = new URLSearchParams(location.search);
@@ -275,7 +315,15 @@ pager.addEventListener("click", (event) => {
 });
 
 window.addEventListener("popstate", () => {
+  /* An in-place search is a history entry too, so going back has to restore
+     the destination and the category as well as the page. */
+  const params = new URLSearchParams(location.search);
+  query = (params.get("q") || "").trim().toLowerCase();
+  activeType = params.get("type") || "all";
+  stay = readStay();
   page = readPage();
+
+  categoryTrack.querySelectorAll(".rb-chip").forEach((chip) => chip.classList.toggle("is-on", chip.dataset.type === activeType));
   renderGrid();
 });
 

@@ -254,20 +254,34 @@ function destinations() {
   return destinationsPromise;
 }
 
-export function renderHeader(target, { compact = false } = {}) {
+/**
+ * @param onSearch  Called with the new URLSearchParams instead of navigating,
+ *                  when the page can apply a search itself. The explore page
+ *                  passes one — it already holds the catalogue, and reloading
+ *                  would refetch an API that has been seen to take 26 seconds.
+ *                  The stay page passes nothing and gets a navigation, because
+ *                  there is no grid there to update.
+ */
+export function renderHeader(target, { compact = false, onSearch = null } = {}) {
   const stay = readStay();
   const params = new URLSearchParams(location.search);
+  const count = (name, fallback = 0) => {
+    const value = Number(params.get(name));
+    return Number.isFinite(value) && value >= 0 ? value : fallback;
+  };
 
-  /* Guests arrive as one number in the URL and adults carries it, which keeps
-     the round trip lossless for the only figure the shop can use. */
+  /* The whole breakdown round-trips through the URL. `guests` remains the
+     total, because that is the only figure the shop can act on and the stay
+     page reads it, but adults/children/infants/pets come back exactly as they
+     were left rather than collapsing into adults. */
   const state = {
     where: (params.get("q") || "").trim(),
     checkIn: stay.checkIn,
     checkOut: stay.checkOut,
-    adults: Math.max(1, stay.guests),
-    children: 0,
-    infants: 0,
-    pets: 0,
+    adults: Math.max(1, params.has("adults") ? count("adults", 1) : stay.guests),
+    children: count("children"),
+    infants: count("infants"),
+    pets: count("pets"),
     hover: null,
     month: new Date(stay.checkIn.getFullYear(), stay.checkIn.getMonth(), 1),
   };
@@ -317,10 +331,10 @@ export function renderHeader(target, { compact = false } = {}) {
       </nav>
     </div>`;
 
-  wireSearch(target.querySelector("[data-search]"), state);
+  wireSearch(target.querySelector("[data-search]"), state, onSearch);
 }
 
-function wireSearch(form, state) {
+function wireSearch(form, state, onSearch) {
   const pops = {
     where: form.querySelector('[data-pop="where"]'),
     when: form.querySelector('[data-pop="when"]'),
@@ -584,9 +598,28 @@ function wireSearch(form, state) {
     const params = new URLSearchParams(location.search);
     const where = form.where.value.trim();
     where ? params.set("q", where) : params.delete("q");
+
     params.set("in", isoDate(state.checkIn));
     params.set("out", isoDate(state.checkOut || state.checkIn));
+
+    /* The total is what capacity is judged on; the breakdown rides along so
+       the field can be reopened as it was left. */
     params.set("guests", String(Math.max(1, state.adults + state.children)));
-    location.href = `./index.html?${params}`;
+    params.set("adults", String(state.adults));
+    ["children", "infants", "pets"].forEach((key) => (state[key] ? params.set(key, String(state[key])) : params.delete(key)));
+
+    /* A new search is a new result set, so it starts at its first page.
+       Carrying `page` over landed the reader on page 3 of something that
+       usually had no page 3. `id` goes for the same reason: searching from a
+       stay page was dragging that listing's id into the results URL, where it
+       means nothing. */
+    params.delete("page");
+    params.delete("id");
+
+    /* `./` rather than `./index.html`: Cloudflare Pages strips the extension
+       and answers the explicit file with a 307. The dev server serves the
+       directory index for the same path, so both agree. */
+    if (onSearch) onSearch(params);
+    else location.href = `./?${params}`;
   });
 }
