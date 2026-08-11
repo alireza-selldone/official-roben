@@ -265,7 +265,27 @@ next time the shop outgrows a page it says so instead of quietly truncating.
 minimum a `has_more` / `next_offset` in the response and a validation error
 instead of a redirect when `limit` is out of range.
 
-## Gap 12 — `media_limit` is capped at 3
+## Gap 12 — Occupancy is one number, not a party
+
+A listing carries no occupancy model at all — no maximum guests, no adult or
+child limits, no infant or pet policy beyond the `pet_friendly` amenity code.
+What capacity the storefront shows is derived from the generated bed layout
+(Gap 3), which is itself derived from a free-text `room_type`.
+
+**Presentational:** the WHO field in the search bar breaks guests into Adults,
+Children, Infants and Pets, as the reference does. Only `adults + children`
+leaves the control — that single number is the `guests` URL parameter and the
+only figure anything downstream reads. Infants and pets change the summary
+text and nothing else, because there is nothing to change: the shop cannot say
+whether a property takes infants, and its only pet signal is one amenity code
+that no search field is wired to.
+
+**Selldone would need:** an occupancy block on the listing — maximum guests,
+whether children and infants are counted against it, cot availability, and a
+pet policy with any limit or fee — so that a guest breakdown could filter
+rather than merely describe.
+
+## Gap 13 — `media_limit` is capped at 3
 
 The listing collection endpoint rejects `media_limit` above 3 with a 422, so a
 results grid cannot show more than three photos per card without an extra

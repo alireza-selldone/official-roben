@@ -6,6 +6,9 @@
  * the explore page and the stay page cannot drift apart.
  */
 
+import { addMonths, fromKey, startOfDay, twoMonths } from "./calendar.js";
+import { openDismissable } from "./overlay.js";
+
 /* ---------------------------------------------------------------------------
  * Wordmark
  *
@@ -193,42 +196,117 @@ export function formatRange(from, to) {
 
 const SEARCH_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4.5 4.5"/></svg>';
 
+
+const CHEV = (direction) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${direction === "prev" ? "M15 5 8 12l7 7" : "M9 5l7 7-7 7"}"/></svg>`;
+
+const GUEST_ROWS = [
+  ["adults", "Adults", "13 or above"],
+  ["children", "Children", "Ages 2 – 12"],
+  ["infants", "Infants", "Under 2"],
+  ["pets", "Pets", "Assistance animals always welcome"],
+];
+
+/**
+ * Field summary, in the reference's shape: infants and pets are named only
+ * when present, and neither counts as a guest.
+ *
+ * Only `adults + children` is a guest count, and it is the only figure that
+ * leaves this component. Selldone stores one capacity number per listing and
+ * nothing about who fills it, so the breakdown is presentational — recorded in
+ * SELLDONE-GAPS.md rather than pretended otherwise.
+ */
+function guestSummary({ adults, children, infants, pets }) {
+  const guests = adults + children;
+  if (!guests && !infants && !pets) return "Add guests";
+
+  const parts = [];
+  if (guests) parts.push(`${guests} guest${guests === 1 ? "" : "s"}`);
+  if (infants) parts.push(`${infants} infant${infants === 1 ? "" : "s"}`);
+  if (pets) parts.push(`${pets} pet${pets === 1 ? "" : "s"}`);
+  return parts.join(", ");
+}
+
+/**
+ * Destinations, counted from the catalogue the shop actually returns.
+ *
+ * Fetched lazily on first focus and cached inside api.js, so on the explore
+ * page the listings are already in hand and this costs nothing; on the stay
+ * page it is one request, and only if the reader opens the field.
+ */
+let destinationsPromise = null;
+
+function destinations() {
+  if (!destinationsPromise) {
+    destinationsPromise = import("./api.js")
+      .then((api) => api.fetchListings())
+      .then((listings) => {
+        const counts = new Map();
+        listings.forEach((listing) => {
+          if (!listing.city) return;
+          const entry = counts.get(listing.city) || { city: listing.city, country: countryName(listing.countryCode), count: 0 };
+          entry.count += 1;
+          counts.set(listing.city, entry);
+        });
+        return [...counts.values()].sort((a, b) => b.count - a.count || a.city.localeCompare(b.city));
+      })
+      .catch(() => []);
+  }
+  return destinationsPromise;
+}
+
 export function renderHeader(target, { compact = false } = {}) {
   const stay = readStay();
+  const params = new URLSearchParams(location.search);
+
+  /* Guests arrive as one number in the URL and adults carries it, which keeps
+     the round trip lossless for the only figure the shop can use. */
+  const state = {
+    where: (params.get("q") || "").trim(),
+    checkIn: stay.checkIn,
+    checkOut: stay.checkOut,
+    adults: Math.max(1, stay.guests),
+    children: 0,
+    infants: 0,
+    pets: 0,
+    hover: null,
+    month: new Date(stay.checkIn.getFullYear(), stay.checkIn.getMonth(), 1),
+  };
+
   target.innerHTML = `
     <div class="rb-header-inner${compact ? " is-compact" : ""}">
       ${WORDMARK}
-      <!-- The segments are divs with role="button", NOT <button> elements. A
-           <button> may not contain another <button> or an <input>: the parser
-           closes the outer one on sight, which hoisted the guest stepper and
-           the date fields out of their segment and left them stranded in the
-           collapsed pill at every screen width. -->
+      <!-- The segments are divs with role="button", NOT <button> elements: a
+           <button> may not contain another <button> or an <input>, and the
+           parser closes the outer one on sight. -->
       <form class="rb-search" data-search autocomplete="off">
-        <div class="rb-search-seg" role="button" tabindex="0" data-seg="where">
+        <div class="rb-search-seg" role="button" tabindex="-1" data-seg="where">
           <span class="rb-seg-label">Where</span>
-          <span class="rb-seg-value" data-seg-value="where">Anywhere</span>
-          <input type="text" name="where" placeholder="City or country" aria-label="Where" />
+          <input
+            type="text"
+            name="where"
+            class="rb-seg-input"
+            value="${escapeHtml(state.where)}"
+            placeholder="Search destinations"
+            aria-label="Where"
+            aria-autocomplete="list"
+            autocomplete="off"
+          />
         </div>
         <span class="rb-search-rule"></span>
-        <div class="rb-search-seg" role="button" tabindex="0" data-seg="when">
+        <div class="rb-search-seg" role="button" tabindex="0" data-seg="when" aria-haspopup="dialog" aria-expanded="false">
           <span class="rb-seg-label">When</span>
-          <span class="rb-seg-value" data-seg-value="when">${formatRange(stay.checkIn, stay.checkOut)}</span>
-          <span class="rb-seg-dates">
-            <input type="date" name="checkin" value="${isoDate(stay.checkIn)}" aria-label="Check in" />
-            <input type="date" name="checkout" value="${isoDate(stay.checkOut)}" aria-label="Check out" />
-          </span>
+          <span class="rb-seg-value" data-seg-value="when">${formatRange(state.checkIn, state.checkOut)}</span>
         </div>
         <span class="rb-search-rule"></span>
-        <div class="rb-search-seg is-last" role="button" tabindex="0" data-seg="who">
+        <div class="rb-search-seg is-last" role="button" tabindex="0" data-seg="who" aria-haspopup="dialog" aria-expanded="false">
           <span class="rb-seg-label">Who</span>
-          <span class="rb-seg-value" data-seg-value="who">${stay.guests} guest${stay.guests === 1 ? "" : "s"}</span>
-          <span class="rb-seg-guests">
-            <button type="button" class="rb-step" data-step="-1" aria-label="Fewer guests">−</button>
-            <output data-guest-count>${stay.guests}</output>
-            <button type="button" class="rb-step" data-step="1" aria-label="More guests">+</button>
-          </span>
+          <span class="rb-seg-value" data-seg-value="who">${escapeHtml(guestSummary(state))}</span>
         </div>
         <button type="submit" class="rb-search-go" aria-label="Search stays">${SEARCH_ICON}<span>Search</span></button>
+
+        <div class="rb-pop rb-pop-where" data-pop="where" role="listbox" aria-label="Destinations" hidden></div>
+        <div class="rb-pop rb-pop-when" data-pop="when" role="dialog" aria-label="Choose dates" hidden></div>
+        <div class="rb-pop rb-pop-who" data-pop="who" role="dialog" aria-label="Choose guests" hidden></div>
       </form>
       <nav class="rb-header-links">
         <a href="./index.html">Become a host</a>
@@ -239,67 +317,276 @@ export function renderHeader(target, { compact = false } = {}) {
       </nav>
     </div>`;
 
-  wireSearch(target.querySelector("[data-search]"), stay);
+  wireSearch(target.querySelector("[data-search]"), state);
 }
 
-function wireSearch(form, stay) {
-  const state = { guests: stay.guests };
-
-  const collapse = () => {
-    form.classList.remove("is-open");
-    form.querySelectorAll(".rb-search-seg").forEach((seg) => seg.classList.remove("is-active"));
+function wireSearch(form, state) {
+  const pops = {
+    where: form.querySelector('[data-pop="where"]'),
+    when: form.querySelector('[data-pop="when"]'),
+    who: form.querySelector('[data-pop="who"]'),
+  };
+  const segs = {
+    where: form.querySelector('[data-seg="where"]'),
+    when: form.querySelector('[data-seg="when"]'),
+    who: form.querySelector('[data-seg="who"]'),
   };
 
-  form.querySelectorAll(".rb-search-seg").forEach((seg) => {
-    seg.addEventListener("click", (event) => {
-      if (event.target.closest(".rb-step, input")) return;
-      form.classList.add("is-open");
-      form.querySelectorAll(".rb-search-seg").forEach((other) => other.classList.toggle("is-active", other === seg));
-      seg.querySelector("input")?.focus();
+  let openName = null;
+  let closeActive = null;
+
+  const setValue = (name, text) => {
+    const node = form.querySelector(`[data-seg-value="${name}"]`);
+    if (node) node.textContent = text;
+  };
+
+  const close = () => closeActive?.();
+
+  /** One opener for all three, so their behaviour cannot drift apart. */
+  function open(name) {
+    if (openName === name) return;
+    closeActive?.();
+
+    const panel = pops[name];
+    const seg = segs[name];
+    openName = name;
+    panel.hidden = false;
+    form.classList.add("is-open");
+    seg.classList.add("is-active");
+    seg.setAttribute("aria-expanded", "true");
+
+    closeActive = openDismissable({
+      panel,
+      trigger: seg,
+      /* WHERE keeps focus in its own input — moving it into the list would
+         stop the reader typing, which is the whole point of that field. */
+      focusFirst: name !== "where",
+      onClose: () => {
+        panel.hidden = true;
+        seg.classList.remove("is-active");
+        seg.setAttribute("aria-expanded", "false");
+        form.classList.remove("is-open");
+        openName = null;
+        closeActive = null;
+      },
     });
-    /* role="button" carries no built-in keyboard activation, so supply it. */
+  }
+
+  segs.when.addEventListener("click", () => open("when"));
+  segs.who.addEventListener("click", () => open("who"));
+  /* Opened explicitly on click as well as on focus. Relying on the focus event
+     alone left the panel shut whenever focus arrived without the window being
+     active — which is also how it behaves under an automated browser. */
+  segs.where.addEventListener("click", () => {
+    open("where");
+    form.where.focus();
+  });
+  form.where.addEventListener("focus", () => open("where"));
+
+  [segs.when, segs.who].forEach((seg) => {
     seg.addEventListener("keydown", (event) => {
       if (event.key !== "Enter" && event.key !== " ") return;
-      if (event.target.closest("input")) return;
       event.preventDefault();
       seg.click();
     });
   });
 
-  form.querySelectorAll(".rb-step").forEach((button) => {
-    button.addEventListener("click", () => {
-      state.guests = Math.min(16, Math.max(1, state.guests + Number(button.dataset.step)));
-      form.querySelector("[data-guest-count]").textContent = state.guests;
-      form.querySelector('[data-seg-value="who"]').textContent = `${state.guests} guest${state.guests === 1 ? "" : "s"}`;
-    });
+  /* -------------------------------------------------------------------------
+   * WHERE
+   * ---------------------------------------------------------------------- */
+
+  let allDestinations = [];
+  let activeIndex = -1;
+
+  const visibleDestinations = () => {
+    const typed = form.where.value.trim().toLowerCase();
+    return allDestinations.filter((entry) => !typed || entry.city.toLowerCase().includes(typed) || entry.country.toLowerCase().includes(typed));
+  };
+
+  function paintWhere() {
+    const typed = form.where.value.trim();
+    const shown = visibleDestinations();
+
+    pops.where.innerHTML = shown.length
+      ? `<p class="rb-pop-title">${typed ? "Matching destinations" : "Destinations in the catalogue"}</p>
+         <ul class="rb-dest-list">${shown
+           .map(
+             (entry, index) => `
+           <li>
+             <button type="button" class="rb-dest${index === activeIndex ? " is-active" : ""}" role="option" aria-selected="${index === activeIndex}" data-city="${escapeHtml(entry.city)}">
+               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11M12 8.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5"/></svg>
+               <span class="rb-dest-name"><b>${escapeHtml(entry.city)}</b><em>${escapeHtml(entry.country)}</em></span>
+               <span class="rb-dest-count">${entry.count} stay${entry.count === 1 ? "" : "s"}</span>
+             </button>
+           </li>`,
+           )
+           .join("")}</ul>`
+      : `<p class="rb-pop-empty">Nothing in the catalogue matches “${escapeHtml(typed)}”.</p>`;
+  }
+
+  function chooseCity(city) {
+    form.where.value = city;
+    state.where = city;
+    close();
+  }
+
+  destinations().then((list) => {
+    allDestinations = list;
+    paintWhere();
   });
 
-  form.addEventListener("input", (event) => {
-    if (event.target.name === "where") {
-      form.querySelector('[data-seg-value="where"]').textContent = event.target.value.trim() || "Anywhere";
+  form.where.addEventListener("input", () => {
+    activeIndex = -1;
+    paintWhere();
+  });
+
+  form.where.addEventListener("keydown", (event) => {
+    const shown = visibleDestinations();
+    if (!shown.length) return;
+
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      activeIndex = (activeIndex + step + shown.length) % shown.length;
+      paintWhere();
+      pops.where.querySelector(".rb-dest.is-active")?.scrollIntoView({ block: "nearest" });
+      return;
     }
-    if (event.target.name === "checkin" || event.target.name === "checkout") {
-      const from = new Date(`${form.checkin.value}T12:00:00`);
-      const to = new Date(`${form.checkout.value}T12:00:00`);
-      if (!Number.isNaN(from) && !Number.isNaN(to) && to > from) {
-        form.querySelector('[data-seg-value="when"]').textContent = formatRange(from, to);
-      }
+    if (event.key === "Enter" && activeIndex >= 0) {
+      event.preventDefault();
+      chooseCity(shown[activeIndex].city);
     }
   });
 
-  document.addEventListener("click", (event) => {
-    if (!form.contains(event.target)) collapse();
+  pops.where.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-city]");
+    if (button) chooseCity(button.dataset.city);
   });
+
+  /* -------------------------------------------------------------------------
+   * WHEN — the stay page's calendar, with selection on top
+   * ---------------------------------------------------------------------- */
+
+  const today = startOfDay(new Date());
+
+  function paintWhen() {
+    const atStart = state.month.getFullYear() === today.getFullYear() && state.month.getMonth() === today.getMonth();
+    const hint = state.checkIn && !state.checkOut ? "Choose a checkout date" : `${nightsBetween(state.checkIn, state.checkOut)} nights`;
+
+    pops.when.innerHTML = `
+      <div class="rb-cal-nav">
+        <button type="button" class="rb-cal-arrow" data-month="-1" aria-label="Previous month"${atStart ? " disabled" : ""}>${CHEV("prev")}</button>
+        <button type="button" class="rb-cal-arrow" data-month="1" aria-label="Next month">${CHEV("next")}</button>
+      </div>
+      ${twoMonths(state.month, { checkIn: state.checkIn, checkOut: state.checkOut, hover: state.hover, minDate: today, interactive: true })}
+      <div class="rb-pop-foot">
+        <span class="rb-pop-hint">${hint}</span>
+        <button type="button" class="rb-linklike" data-clear-dates>Clear dates</button>
+      </div>`;
+  }
+
+  pops.when.addEventListener("click", (event) => {
+    const arrow = event.target.closest("[data-month]");
+    if (arrow) {
+      state.month = addMonths(state.month, Number(arrow.dataset.month));
+      paintWhen();
+      return;
+    }
+
+    if (event.target.closest("[data-clear-dates]")) {
+      const fresh = defaultStay();
+      state.checkIn = fresh.checkIn;
+      state.checkOut = fresh.checkOut;
+      state.hover = null;
+      setValue("when", formatRange(state.checkIn, state.checkOut));
+      paintWhen();
+      return;
+    }
+
+    const cell = event.target.closest("[data-date]");
+    if (!cell) return;
+    const picked = fromKey(cell.dataset.date);
+
+    /* First click opens a range, a later date closes it, anything else starts
+       again from the date just clicked. */
+    if (!state.checkIn || state.checkOut || picked <= state.checkIn) {
+      state.checkIn = picked;
+      state.checkOut = null;
+    } else {
+      state.checkOut = picked;
+    }
+
+    state.hover = null;
+    /* Half a range is not a range: formatRange would render "Aug 16 – 16". */
+    const oneDay = `${state.checkIn.toLocaleDateString("en-GB", { month: "short" })} ${state.checkIn.getDate()}`;
+    setValue("when", state.checkOut ? formatRange(state.checkIn, state.checkOut) : `${oneDay} – add date`);
+    paintWhen();
+  });
+
+  /* Hover preview, only while a checkout is still outstanding. */
+  pops.when.addEventListener("mouseover", (event) => {
+    if (!state.checkIn || state.checkOut) return;
+    const cell = event.target.closest("[data-date]");
+    if (!cell) return;
+    const hovered = fromKey(cell.dataset.date);
+    if (state.hover && hovered.getTime() === state.hover.getTime()) return;
+    state.hover = hovered;
+    paintWhen();
+  });
+
+  /* -------------------------------------------------------------------------
+   * WHO
+   * ---------------------------------------------------------------------- */
+
+  function paintWho() {
+    pops.who.innerHTML = GUEST_ROWS.map(([key, label, hint]) => {
+      const floor = key === "adults" ? 1 : 0;
+      return `
+      <div class="rb-guest-row">
+        <div class="rb-guest-label">
+          <b>${label}</b>
+          <span>${hint}</span>
+        </div>
+        <div class="rb-guest-steps">
+          <button type="button" class="rb-step" data-guest="${key}" data-delta="-1" aria-label="Fewer ${label.toLowerCase()}"${state[key] <= floor ? " disabled" : ""}>−</button>
+          <output data-guest-value="${key}">${state[key]}</output>
+          <button type="button" class="rb-step" data-guest="${key}" data-delta="1" aria-label="More ${label.toLowerCase()}">+</button>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  pops.who.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-guest]");
+    if (!button) return;
+    const key = button.dataset.guest;
+    const floor = key === "adults" ? 1 : 0;
+    state[key] = Math.min(16, Math.max(floor, state[key] + Number(button.dataset.delta)));
+    setValue("who", guestSummary(state));
+    paintWho();
+  });
+
+  paintWhere();
+  paintWhen();
+  paintWho();
+
+  /* -------------------------------------------------------------------------
+   * Submit
+   *
+   * Behaviour deliberately unchanged in this pass — see the pass notes for
+   * what it does today.
+   * ---------------------------------------------------------------------- */
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    collapse();
+    close();
+
     const params = new URLSearchParams(location.search);
     const where = form.where.value.trim();
     where ? params.set("q", where) : params.delete("q");
-    params.set("in", form.checkin.value);
-    params.set("out", form.checkout.value);
-    params.set("guests", String(state.guests));
+    params.set("in", isoDate(state.checkIn));
+    params.set("out", isoDate(state.checkOut || state.checkIn));
+    params.set("guests", String(Math.max(1, state.adults + state.children)));
     location.href = `./index.html?${params}`;
   });
 }

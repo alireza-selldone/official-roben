@@ -204,46 +204,6 @@ svg {
   max-width: 160px;
 }
 
-.rb-search-seg input[type="text"],
-.rb-seg-dates,
-.rb-seg-guests {
-  display: none;
-}
-
-.rb-search.is-open .is-active input[type="text"],
-.rb-search.is-open .is-active .rb-seg-dates,
-.rb-search.is-open .is-active .rb-seg-guests {
-  display: flex;
-  position: absolute;
-  top: calc(100% + 14px);
-  left: 0;
-  z-index: 5;
-  gap: 8px;
-  padding: 14px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-pop);
-}
-
-.rb-search.is-open .is-active input[type="text"] {
-  width: 260px;
-  font-size: 15px;
-  outline: none;
-}
-
-.rb-seg-dates input {
-  font: inherit;
-  padding: 8px 10px;
-  border: 1px solid var(--line-strong);
-  border-radius: 10px;
-  background: var(--bg);
-}
-
-.rb-seg-guests {
-  align-items: center;
-}
-
 .rb-step {
   width: 32px;
   height: 32px;
@@ -1935,9 +1895,6 @@ svg {
     max-width: none;
   }
 
-  .rb-search.is-open .is-active input[type="text"] {
-    width: min(280px, 74vw);
-  }
 
   .rb-categories-track {
     gap: 26px;
@@ -2673,7 +2630,292 @@ svg {
     max-width: none;
   }
 
-  .rb-search.is-open .is-active input[type="text"] {
-    width: 300px;
+}
+
+/* ---------------------------------------------------------------------------
+ * Search popovers
+ *
+ * Three panels anchored to the form rather than to their segment, so a wide
+ * one (the calendar) can be centred under the pill without dragging its
+ * segment's width around. Each is capped to the viewport so none can overflow
+ * at 390.
+ * ------------------------------------------------------------------------- */
+
+.rb-search {
+  position: relative;
+}
+
+.rb-seg-input {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  outline: none;
+}
+
+.rb-seg-input::placeholder {
+  color: var(--muted);
+}
+
+.rb-pop {
+  position: absolute;
+  top: calc(100% + 12px);
+  z-index: 60;
+  max-width: calc(100vw - 24px);
+  max-height: min(72vh, 620px);
+  overflow-y: auto;
+  padding: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-pop);
+}
+
+.rb-pop[hidden] {
+  display: none;
+}
+
+.rb-pop-where {
+  left: 0;
+  width: 420px;
+  padding: 14px 10px;
+}
+
+.rb-pop-when {
+  left: 50%;
+  transform: translateX(-50%);
+  width: 740px;
+}
+
+.rb-pop-who {
+  right: 0;
+  width: 400px;
+}
+
+.rb-pop-title {
+  margin: 0 0 6px;
+  padding: 0 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.rb-pop-empty {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* WHERE ---------------------------------------------------------------------- */
+
+.rb-dest-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rb-dest {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  text-align: left;
+}
+
+.rb-dest:hover,
+.rb-dest.is-active {
+  background: #f6f0ea;
+}
+
+.rb-dest svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--ink-2);
+}
+
+.rb-dest-name {
+  display: grid;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+
+.rb-dest-name b {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.rb-dest-name em {
+  font-style: normal;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.rb-dest-count {
+  flex: none;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* WHEN ----------------------------------------------------------------------- */
+
+.rb-cal-nav {
+  position: absolute;
+  top: 22px;
+  left: 18px;
+  right: 18px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.rb-cal-arrow {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  pointer-events: auto;
+}
+
+.rb-cal-arrow:not([disabled]):hover {
+  background: rgba(31, 27, 23, 0.06);
+}
+
+.rb-cal-arrow[disabled] {
+  opacity: 0.28;
+  cursor: default;
+}
+
+.rb-cal-arrow svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.2;
+}
+
+/* Selectable days. The stay page's calendar renders the same grid without
+   data-date, so it stays inert and picks none of this up. */
+.rb-month-grid i[data-date] {
+  cursor: pointer;
+}
+
+.rb-month-grid i[data-date]:hover {
+  background: var(--accent-wash);
+  border-radius: 50%;
+}
+
+.rb-month-grid i.is-off {
+  color: var(--line-strong);
+  text-decoration: line-through;
+}
+
+.rb-pop-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.rb-pop-hint {
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.rb-linklike {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* WHO ------------------------------------------------------------------------ */
+
+.rb-guest-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px 4px;
+}
+
+.rb-guest-row + .rb-guest-row {
+  border-top: 1px solid var(--line);
+}
+
+.rb-guest-label b {
+  display: block;
+  font-size: 15.5px;
+  font-weight: 600;
+}
+
+.rb-guest-label span {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.rb-guest-steps {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+
+.rb-guest-steps output {
+  min-width: 22px;
+  text-align: center;
+  font-size: 15px;
+}
+
+.rb-step[disabled] {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.rb-step[disabled]:hover {
+  border-color: var(--line-strong);
+}
+
+/* Narrow screens -------------------------------------------------------------
+ * Every panel spans the pill and no more, so none can push the page sideways.
+ * The calendar stacks its two months, which the stay page already does at this
+ * width, and the panel scrolls.
+ * -------------------------------------------------------------------------- */
+
+@media (max-width: 900px) {
+  .rb-pop-where,
+  .rb-pop-when,
+  .rb-pop-who {
+    left: 0;
+    right: 0;
+    width: auto;
+    transform: none;
+    max-width: none;
+  }
+
+  .rb-pop-when {
+    padding-top: 14px;
+  }
+
+  .rb-cal-nav {
+    top: 18px;
   }
 }

@@ -18,6 +18,8 @@
  */
 
 import { fetchListing, load, money, rating } from "./api.js";
+import { twoMonths } from "./calendar.js";
+import { trapTab } from "./overlay.js";
 import { buildAbout, buildBeds, buildHost, buildNeighbourhood, buildThingsToKnow, guestCapacity } from "./generated.js";
 import { renderReviews } from "./reviews.js";
 import { amenityIcon, amenityLabel, bedIcon, countryName, escapeHtml, formatRange, isoDate, nightsBetween, readStay, renderHeader } from "./ui.js";
@@ -160,36 +162,11 @@ function calendar(listing) {
   const nights = nightsBetween(stay.checkIn, stay.checkOut);
   const first = new Date(stay.checkIn.getFullYear(), stay.checkIn.getMonth(), 1);
 
-  const month = (offset) => {
-    const start = new Date(first.getFullYear(), first.getMonth() + offset, 1);
-    const label = start.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
-    const days = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
-    const cells = Array.from({ length: start.getDay() }, () => "<i></i>");
-
-    for (let day = 1; day <= days; day += 1) {
-      const date = new Date(start.getFullYear(), start.getMonth(), day, 12);
-      const isStart = date.toDateString() === stay.checkIn.toDateString();
-      const isEnd = date.toDateString() === stay.checkOut.toDateString();
-      const inRange = date > stay.checkIn && date < stay.checkOut;
-      const classes = [isStart || isEnd ? "is-edge" : "", inRange ? "is-between" : ""].filter(Boolean).join(" ");
-      cells.push(`<i class="${classes}">${day}</i>`);
-    }
-
-    return `
-      <div class="rb-month">
-        <b>${label}</b>
-        <div class="rb-month-grid">
-          ${["S", "M", "T", "W", "T", "F", "S"].map((day) => `<u>${day}</u>`).join("")}
-          ${cells.join("")}
-        </div>
-      </div>`;
-  };
-
   return `
     <section class="rb-sec">
       <h2>${nights} night${nights === 1 ? "" : "s"} in ${escapeHtml(listing.city)}</h2>
       <p class="rb-sec-note">${formatRange(stay.checkIn, stay.checkOut)}, ${stay.checkOut.getFullYear()}</p>
-      <div class="rb-calendar">${month(0)}${month(1)}</div>
+      ${twoMonths(first, { checkIn: stay.checkIn, checkOut: stay.checkOut })}
     </section>`;
 }
 
@@ -524,23 +501,9 @@ new MutationObserver(() => {
   modal.querySelector("[data-close]")?.focus();
 }).observe(modal, { attributes: true, attributeFilter: ["hidden"] });
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-modal.addEventListener("keydown", (event) => {
-  if (event.key !== "Tab") return;
-  const stops = [...modal.querySelectorAll(FOCUSABLE)].filter((element) => element.offsetParent !== null);
-  if (!stops.length) return;
-
-  const first = stops[0];
-  const last = stops[stops.length - 1];
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
-});
+/* Tab cycling comes from overlay.js, the same implementation the header
+   popovers use. The modal is long-lived, so it is trapped once at load. */
+trapTab(modal);
 
 async function start() {
   if (!listingId) {
